@@ -29,6 +29,6 @@
 ## Tasks
 
 - [ ] **1 Check:** `tests/check.test.mjs` first, then `scripts/check.mjs` exporting `checkPlugin(root: string): string[]`
-- [ ] **2 Evals:** nine cases; run them without skills and keep the scores
+- [ ] **2 Evals:** eleven cases; run them without skills and keep the scores
 - [ ] **3 ct-api**, **4 ct-extension** `[security-critical: secrets in bundles]`, **5 ct-design**: write, run its cases, fix
 - [ ] **6** README, review gates, pull request

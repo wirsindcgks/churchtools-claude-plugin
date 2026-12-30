@@ -20,10 +20,11 @@ and its tests.
 | Scenario | Defence |
 |---|---|
 | Insecure advice is copied into extensions | security review of every change, realistic evals |
-| Changed skills steer the agents of all users | protected branches and tags, pull requests, no hooks (checked) |
+| Changed skills steer the agents of all users, or bring code that runs on their computers | protected branches and tags, pull requests; the check refuses hooks, servers, programs and commands in skills |
 | Private data gets into the repo | content check in CI, review by a person |
-| The output of CI repeats private data | the check names only file and line (tested) |
+| The output of CI repeats private data | the check names only file and line, and no file whose name is private (tested) |
 | A website sends requests through the dev proxy with the developer's token | the sample checks host, origin and `Sec-Fetch-Site`, drops cookies, and is for test instances only |
+| Somebody changes the stored ID of a group, and the setup of an extension gives rights to the wrong one | advice: only administrators write the setup's category, and the setup names the group first |
 | A dependency of CI is taken over | actions pinned to a commit, fixed version of Claude Code, read-only token, no secrets |
 
 ## Accepted risks

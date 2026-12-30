@@ -18,7 +18,8 @@ A Claude Code plugin with knowledge about ChurchTools for people who build exten
   their own, and those win.
 - Every platform fact carries its mark: `[measured <version>]`, `[documented]`, `[code]` or `[assumed]`. A measurement
   that contradicts a file replaces the old statement; do not keep both. In `references/` a bullet is a fact and the check
-  wants its mark; write advice as prose or as a numbered list.
+  wants its mark; write advice as prose or as a numbered list. Marks in `SKILL.md` and in tables are checked by
+  people only.
 - The repo is public. No instance address, token, person, group name or ID of a real church, and nothing from private
   forum sections. The check finds only part of that: names, IDs and own domains need a human eye.
 - Skills are in English. Quote ChurchTools' own German texts where a reader has to recognise them.
