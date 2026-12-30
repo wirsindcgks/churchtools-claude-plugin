@@ -32,8 +32,8 @@ and groups, programs outside ChurchTools, and two agents for research and review
 ## It leaves your rules alone
 
 The plugin holds knowledge about ChurchTools only. It has no hooks and no rules on code style, git, tests or ways of working.
-Your own rules win. It recommends the libraries [ct-utils](https://github.com/lub90/ct-utils) and
-[ct-extension-utils](https://github.com/lub90/ct-extension-utils), but does not need them.
+Your own rules win. It recommends the libraries [ct-utils](https://github.com/wirsindcgks/ct-utils) and
+[ct-extension-utils](https://github.com/wirsindcgks/ct-extension-utils), but does not need them.
 
 ## How sure is a fact?
 

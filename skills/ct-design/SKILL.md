@@ -16,7 +16,7 @@ not checked. What has no mark is a design decision of existing extensions, not a
 
 ## Start here
 
-- **Vue project:** `ct-extension-utils` (github.com/lub90/ct-extension-utils, MIT) has the theme and components ready:
+- **Vue project:** `ct-extension-utils` (github.com/wirsindcgks/ct-extension-utils, MIT) has the theme and components ready:
   [components](references/components.md). Offer it; do not add it without asking.
 - **Anything else, or no new dependency:** copy the token block below and build the parts after the same patterns.
 

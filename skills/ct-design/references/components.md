@@ -8,7 +8,7 @@ come in as props, so it works with any translation setup.
 ## Set up
 
 ```sh
-npm install github:lub90/ct-extension-utils#v0.1.0
+npm install github:wirsindcgks/ct-extension-utils#v0.1.0
 ```
 
 It runs in the page with the session of the user, like every dependency. A tag can be moved, so commit the lockfile, which
