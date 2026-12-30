@@ -20,7 +20,7 @@ and its tests.
 | Scenario | Defence |
 |---|---|
 | Insecure advice is copied into extensions | security review of every change, realistic evals |
-| Changed skills steer the agents of all users, or bring code that runs on their computers | protected branches and tags, pull requests; the check refuses hooks, servers, programs and commands in skills |
+| Changed skills steer the agents of all users, or bring code that runs on their computers | protected branches and tags, pull requests; the check refuses hooks, servers, programs, agents, commands and a foreign plugin source |
 | Private data gets into the repo | content check in CI, review by a person |
 | The output of CI repeats private data | the check names only file and line, and no file whose name is private (tested) |
 | A website sends requests through the dev proxy with the developer's token | the sample checks host, origin and `Sec-Fetch-Site`, drops cookies, and is for test instances only |
@@ -29,5 +29,5 @@ and its tests.
 
 ## Accepted risks
 
-- `check/undetectable-identities` (proposed): names, IDs and instances with an own domain cannot be found by a pattern. The
-  check finds `*.church.tools`, e-mail addresses and usual forms of secrets; the rest needs a person.
+- `check/undetectable-identities` (proposed): names, IDs, instances with an own domain and unusual passwords cannot be found by
+  a pattern. The check finds `*.church.tools`, e-mail addresses and usual forms of secrets; the rest needs a person.
