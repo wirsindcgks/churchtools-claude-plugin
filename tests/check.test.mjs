@@ -126,6 +126,7 @@ describe('agents', () => {
     });
     test('it needs a frontmatter', () => only({ 'agents/ct-helper.md': 'You help.\n' }, /ct-helper\.md: no frontmatter/));
     test('the description has 1024 characters at most', () => only(agent(HEAD.replace('testing.', 'x'.repeat(1016))), /1024/));
+    test('a list does not go on in the next line', () => only(agent(`${HEAD}\n  , Bash`), /ct-helper\.md: frontmatter/));
     test('without a list it would have all tools', () => only(agent(HEAD.replace(/\ntools.*/, '')), /ct-helper\.md: tools/));
     test('an empty list is none', () => only(agent(HEAD.replace(/tools.*/, 'tools: ')), /ct-helper\.md: tools/));
     test('a second list does not slip through', () => only(agent(`${HEAD}\ntools: Bash`), /frontmatter/));
@@ -148,6 +149,14 @@ describe('frontmatter', () => {
             only({ 'agents/ct-helper.md': `---\nname: ct-helper\ndescription: ${text}\ntools: Read\n---\n\nx\n` }, /ct-helper\.md: frontmatter .*---/);
         });
     }
+    // Not valid YAML, or cut off: Claude Code then drops fields, and an agent without `tools` gets every tool.
+    for (const text of ['Use when testing:', 'Use when: testing', 'Use when testing #now']) {
+        test(`no value that YAML reads differently: ${text}`, () => {
+            only(skill(SKILL.replace('Use when testing.', text)), /SKILL\.md: frontmatter .*YAML/);
+            only({ 'agents/ct-helper.md': `---\nname: ct-helper\ndescription: ${text}\ntools: Read\n---\n\nx\n` }, /ct-helper\.md: frontmatter .*YAML/);
+        });
+    }
+    test('a colon or number sign within a word is fine', () => fine(skill(SKILL.replace('testing.', 'testing a:b or a#b.'))));
     test('two dashes are fine', () => fine(skill(SKILL.replace('testing.', 'testing -- a lot.'))));
     test('the name is the one of the folder', () => only(skill(SKILL.replace('name: ct-demo', 'name: other')), /name/));
     test('the description starts with its trigger', () => only(skill(SKILL.replace('Use when', 'Explains')), /Use when/));
@@ -169,11 +178,13 @@ test('SKILL.md has 20000 bytes at most', () => {
 
 describe('line breaks and characters nobody sees', () => {
     // YAML starts a new line at some of them, so a hidden key could follow.
-    for (const code of [0x01, 0x08, 0x0b, 0x0c, 0x0d, 0x0e, 0x1f, 0x7f, 0x85, 0x2028, 0x2029]) {
+    for (const code of [0x01, 0x08, 0x0b, 0x0c, 0x0d, 0x0e, 0x1f, 0x7f, 0x85, 0x2028, 0x2029,
+        0xad, 0x200b, 0x202e, 0x2066, 0xfeff, 0xe0041, 0xe000, 0xfe00, 0xfe0f, 0xe0100, 0xe01ef, 0x115f, 0x1160, 0x3164]) {
         const sign = String.fromCodePoint(code);
         test(`no U+${code.toString(16).padStart(4, '0')}`, () => {
-            only(skill(SKILL.replace('testing.', `testing.${sign}hooks: x`)), /SKILL\.md:3: control character/);
-            only({ 'docs/x.md': `a${sign}b\n` }, /docs\/x\.md:1: control character/);
+            only(skill(SKILL.replace('testing.', `testing.${sign}more`)), /SKILL\.md:3: invisible character/);
+            only({ 'docs/x.md': `a${sign}b\n` }, /docs\/x\.md:1: invisible character/);
+            only({ 'scripts/x.mjs': `a${sign}b\n` }, /scripts\/x\.mjs:1: invisible character/);
         });
     }
     test('tabs and Windows line ends are fine', () => fine({ 'docs/x.md': 'a\tb\r\nc\r\n' }));

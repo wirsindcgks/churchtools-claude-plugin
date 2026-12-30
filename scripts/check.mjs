@@ -25,8 +25,11 @@ const AGENT_TOOLS = new Set(['Read', 'Grep', 'Glob']);
 const WEB_TOOLS = new Set(['WebSearch', 'WebFetch']);
 /** The other agents read the code of users, which must not get out. */
 const WEB_AGENT = 'ct-researcher';
-/** Everything unusual that an editor hides, and that starts a new line for YAML but not for this check. */
-const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2028\u2029]/;
+/**
+ * What a reviewer cannot see: hidden orders to an agent, or a line break for YAML that is none for this check. Control and
+ * format characters, private use, line separators, variation selectors and blank letters.
+ */
+const INVISIBLE = /(?!\t)[\p{Cc}\p{Cf}\p{Co}\p{Zl}\p{Zp}\u{fe00}-\u{fe0f}\u{e0100}-\u{e01ef}\u115f\u1160\u3164]/u;
 const MARKET_KEYS = new Set(['name', 'description', 'owner', 'plugins']);
 const PLUGIN_KEYS = new Set(['name', 'description', 'version', 'author', 'homepage', 'repository', 'license', 'keywords', 'source']);
 const BINARY = /\.(png|jpe?g|gif|webp|ico)$/i;
@@ -86,6 +89,8 @@ function checkFrontmatter(lines, name, expected, keys) {
     const head = lines.slice(1, end);
     // Claude Code ends the frontmatter at the first "---", even inside a value.
     if (head.some((line) => line.includes('---'))) return [`${name}: frontmatter has a "---" within`];
+    // YAML would read these as a key or a comment, or give up and drop all fields.
+    if (head.some((line) => /:$|: .*: |\s#/.test(line))) return [`${name}: frontmatter has a value that YAML reads differently`];
     const field = (key) => head.find((line) => line.startsWith(`${key}: `))?.slice(key.length + 2) ?? '';
     const problems = [];
     if (field('name') !== expected) problems.push(`${name}: name is not "${expected}"`);
@@ -144,7 +149,7 @@ const hasInstance = (text) => (text.match(HOST) ?? []).some((host) => !PUBLIC_HO
 function checkPrivate(lines, name) {
     return lines.flatMap((line, at) => {
         const problems = [];
-        if (CONTROL.test(line)) problems.push('control character');
+        if (INVISIBLE.test(line)) problems.push('invisible character');
         if (hasInstance(line)) problems.push('address of an instance');
         if ((line.match(MAIL) ?? []).some((mail) => !PUBLIC_MAIL.test(mail))) problems.push('e-mail address');
         if (SECRETS.some((secret) => secret.test(line)) || (line.match(/[A-Za-z0-9]{60,}/g) ?? []).some(isRandom)) {
