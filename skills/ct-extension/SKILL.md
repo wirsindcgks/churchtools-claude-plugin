@@ -21,9 +21,8 @@ source, `[assumed]` not checked.
 - **Is an extension enough?** It runs only while someone has it open. No background jobs, no secrets, no push. For those a
   program outside ChurchTools is needed.
 - **Where is the data?** ChurchTools has a small store for extensions: JSON values of at most 10,000 characters in
-  categories, rights per category, no versions. Read [store and rights](references/store-and-rights.md) before you design
-  data or roles.
-
+  categories, rights per category, no versions. Use the skill `ct-store` before you design data, and `ct-permissions` before
+  you design roles or a setup page. Secrets, or rights per entry, need a server: skill `ct-integration`.
 - **Expect the platform to change.** ChurchTools has announced a new base for extensions with its own storage, rights and
   store, without a date. Today's extensions get security fixes only and will have to be adapted at some point. [documented]
   Keep every call to the store and the rights behind one interface. Ask ChurchTools for the state before a large project.
@@ -74,7 +73,7 @@ the login of its dev mode is unsafe as it stands.
   [measured 3.136]
 - Without the right to see the extension its addresses answer `500` "Keine ausreichende Berechtigung". [measured 3.140]
 - Your CSS reaches the page of ChurchTools and the other way round. Before you write a user interface, use the skill
-  `ct-design`; for answers of the API the skill `ct-api`.
+  `ct-design`; for answers of the API the skill `ct-api`, for calendars, groups or files `ct-data`.
 - **Blocked by the security policy:** inline scripts, scripts, fonts and videos from other servers. Allowed: images from
   anywhere, inline styles, `fetch` to anywhere, iframes. [measured 3.136]
 - Texts from ChurchTools or the store were typed by people: show them as text, not as HTML. The page has the full session

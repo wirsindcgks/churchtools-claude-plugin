@@ -71,8 +71,7 @@ if (me.id !== expectedPersonId) throw new Error('Logged in as somebody else');
 - The payload is in `data`; long lists come in pages with `meta.pagination.lastPage`. Ask with `page` and `limit`, and read
   all pages. `GET /config` has no `data` wrapper, and a `DELETE` answers `204` without a body. [measured 3.136]
 - Lists in a query are `ids[]=1&ids[]=2`. [measured 3.136]
-- The last day is treated differently: `GET /events?from=&to=` leaves out the day of `to`, `/calendars/appointments` and
-  `/bookings` include it. [measured 3.140]
+- `from` and `to` do not mean the same everywhere: `/events` leaves out the last day. See the skill `ct-data`. [measured 3.140]
 - IDs can start at 0 (statuses, campuses), so do not test an ID for truth. [measured 3.136]
 - Some IDs come as text, e.g. `group.domainIdentifier`. [measured 3.136]
 - An instance has its own API description, **cut to what the logged-in user may do**. `/custommodules` is missing in it
@@ -81,8 +80,7 @@ if (me.id !== expectedPersonId) throw new Error('Logged in as somebody else');
 ## Do not use the legacy API
 
 `/?q=<module>/ajax` and `index.php?q=...` are being switched off step by step; ChurchTools publishes the dates.
-[documented] Use `/api/...`. If only the old way
-exists for something, say so to the user and keep the call in one place.
+[documented] Use `/api/...`. If only the old way exists for something, say so to the user and keep the call in one place.
 
 ## Never put in code, logs or requests to others
 

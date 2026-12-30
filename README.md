@@ -23,11 +23,20 @@ Then start a new session. Claude loads a skill by itself when a task fits; you c
 | Skill | Helps with |
 |---|---|
 | `ct-api` | Login, limits, and what the answers of the API really mean (an empty list is often a missing right) |
-| `ct-extension` | Build, ZIP, install and update without losing data, the store and its rights, traps of the boilerplate, testing, optional contract tests against a test instance |
+| `ct-extension` | Build, ZIP, install and update without losing data, traps of the boilerplate, testing, optional contract tests against a test instance |
 | `ct-design` | Colours, dark mode, layout below the ChurchTools bar, phones, German wording |
+| `ct-store` | The key-value store of extensions: limits, data format, conflicts, who can read what |
+| `ct-permissions` | Which right is needed for what, giving rights through the API, setup pages, service users |
+| `ct-data` | Calendars, events, agendas, songs, groups, persons, bookings, wiki, files and pictures |
+| `ct-integration` | Programs outside ChurchTools: service accounts, OAuth login, caching, displays, sync adapters |
 
-[Planned](https://github.com/wirsindcgks/churchtools-claude-plugin/issues): more on the store and rights, calendars, events
-and groups, programs outside ChurchTools, and two agents for research and review.
+| Agent | Does |
+|---|---|
+| `ct-researcher` | Searches the Academy, forum and public code for how ChurchTools behaves, and says how sure it is |
+| `ct-reviewer` | When you ask for it: checks a program for ChurchTools traps and for look and feel, not for code style |
+
+Both agents only read. They have no access to ChurchTools: if something has to be measured, you get the requests and decide
+yourself.
 
 ## It leaves your rules alone
 
@@ -57,7 +66,7 @@ address of your instance, tokens or names.
 node --test tests/*.test.mjs        # tests of the check
 node scripts/check.mjs              # links, marks, sizes, private data
 claude plugin validate .
-claude plugin eval . --no-publish   # tries the skills on realistic tasks, costs tokens
+claude plugin eval . --no-publish --allow-tools Agent WebSearch WebFetch   # tries the skills, costs tokens
 ```
 
 ## License

@@ -66,7 +66,7 @@ describe('the plugin as a whole', () => {
 });
 
 describe('nothing that runs on the computers of users', () => {
-    for (const file of ['hooks/hooks.json', 'hooks/other.mjs', '.mcp.json', '.lsp.json', 'bin/tool', 'monitors/monitors.json', 'settings.json', 'commands/x.md', 'agents/x.md', 'Hooks/hooks.json', '.MCP.json',
+    for (const file of ['hooks/hooks.json', 'hooks/other.mjs', '.mcp.json', '.lsp.json', 'bin/tool', 'monitors/monitors.json', 'settings.json', 'commands/x.md', 'agents/deep/x.md', 'agents/x.mjs', 'Hooks/hooks.json', '.MCP.json',
         'workflows/x.js', 'output-styles/x.md', 'themes/x.json', '.claude/settings.json', 'something-new/x.txt']) {
         test(`no ${file}`, () => only({ [file]: '{}' }, /not a known place/));
     }
@@ -105,13 +105,69 @@ describe('nothing that runs on the computers of users', () => {
     test('in the frontmatter of a skill', () => only(skill(SKILL.replace('---\n\n', 'hooks:\n  Stop: []\n---\n\n')), /frontmatter/));
 });
 
+describe('agents', () => {
+    const agent = (head, name = 'ct-helper') => ({ [`agents/${name}.md`]: `---\n${head}\n---\n\nYou help.\n` });
+    const HEAD = 'name: ct-helper\ndescription: Use when testing.\ntools: Read, Grep, Glob';
+    test('one that only reads is fine', () => fine(agent(HEAD)));
+    test('the name is the one of the file', () => only(agent(HEAD, 'other'), /agents\/other\.md: name/));
+    test('the description starts with its trigger', () => only(agent(HEAD.replace('Use when', 'Helps')), /Use when/));
+    // A skill can run commands while it loads, and another agent can have more tools.
+    for (const tool of ['Bash', 'PowerShell', 'Write', 'Edit', 'NotebookEdit', 'Skill', 'Agent', 'Task', 'mcp__x__y', '*', 'Bash(git:*)', 'read']) {
+        test(`it may not have ${tool}`, () => only(agent(`${HEAD}, ${tool}`), /ct-helper\.md: tools/));
+    }
+    for (const tool of ['WebSearch', 'WebFetch']) {
+        test(`only the researcher may have ${tool}`, () => {
+            fine(agent(`${HEAD}, ${tool}`.replace('ct-helper', 'ct-researcher'), 'ct-researcher'));
+            only(agent(`${HEAD}, ${tool}`.replace('ct-helper', 'ct-reviewer'), 'ct-reviewer'), /ct-reviewer\.md: tools/);
+        });
+    }
+    test('the second agent is checked too', () => {
+        only({ ...agent(HEAD.replace('ct-helper', 'ct-a'), 'ct-a'), ...agent(`${HEAD}, Bash`.replace('ct-helper', 'ct-b'), 'ct-b') }, /ct-b\.md: tools/);
+    });
+    test('it needs a frontmatter', () => only({ 'agents/ct-helper.md': 'You help.\n' }, /ct-helper\.md: no frontmatter/));
+    test('the description has 1024 characters at most', () => only(agent(HEAD.replace('testing.', 'x'.repeat(1016))), /1024/));
+    test('a list does not go on in the next line', () => only(agent(`${HEAD}\n  , Bash`), /ct-helper\.md: frontmatter/));
+    test('without a list it would have all tools', () => only(agent(HEAD.replace(/\ntools.*/, '')), /ct-helper\.md: tools/));
+    test('an empty list is none', () => {
+        only(agent(HEAD.replace(/tools.*/, 'tools: ')), /ct-helper\.md: frontmatter/);
+        only(agent(HEAD.replace(/tools.*/, 'tools: ,')), /ct-helper\.md: tools/);
+    });
+    test('a second list does not slip through', () => only(agent(`${HEAD}\ntools: Bash`), /frontmatter/));
+    for (const line of ['permissionMode: bypassPermissions', 'hooks: {}', 'mcpServers: x', 'model: opus']) {
+        test(`no "${line}"`, () => only(agent(`${HEAD}\n${line}`), /ct-helper\.md: frontmatter/));
+    }
+    test('no command in it', () => {
+        const files = agent(HEAD);
+        files['agents/ct-helper.md'] += 'Now: !`date`\n';
+        only(files, /ct-helper\.md:8: .*command/);
+    });
+    test('a skill may not have tools', () => only(skill(SKILL.replace('---\n\n', 'tools: Read\n---\n\n')), /SKILL\.md: frontmatter/));
+});
+
 describe('frontmatter', () => {
+    // Claude Code ends it at the first "---", even inside a value, and all that follows would be text.
+    for (const text of ['Use when testing ---', 'Use when --- testing.', 'Use when testing----']) {
+        test(`no "---" within: ${text}`, () => {
+            only(skill(SKILL.replace('Use when testing.', text)), /SKILL\.md: frontmatter .*---/);
+            only({ 'agents/ct-helper.md': `---\nname: ct-helper\ndescription: ${text}\ntools: Read\n---\n\nx\n` }, /ct-helper\.md: frontmatter .*---/);
+        });
+    }
+    // Not valid YAML, or cut off: Claude Code then drops fields, and an agent without `tools` gets every tool.
+    for (const text of ['Use when testing:', 'Use when: testing', 'Use when testing #now', 'Use when:\ttesting', 'Use when testing:\t', 'Use when testing\t#now']) {
+        test(`no value that YAML reads differently: ${text}`, () => {
+            only(skill(SKILL.replace('Use when testing.', text)), /SKILL\.md: frontmatter .*YAML/);
+            only({ 'agents/ct-helper.md': `---\nname: ct-helper\ndescription: ${text}\ntools: Read\n---\n\nx\n` }, /ct-helper\.md: frontmatter .*YAML/);
+        });
+    }
+    test('a colon or number sign within a word is fine', () => fine(skill(SKILL.replace('testing.', 'testing a:b or a#b.'))));
+    test('two dashes are fine', () => fine(skill(SKILL.replace('testing.', 'testing -- a lot.'))));
     test('the name is the one of the folder', () => only(skill(SKILL.replace('name: ct-demo', 'name: other')), /name/));
     test('the description starts with its trigger', () => only(skill(SKILL.replace('Use when', 'Explains')), /Use when/));
     test('the description has 1024 characters at most', () => {
         fine(skill(SKILL.replace('testing.', 'x'.repeat(1015))));
         only(skill(SKILL.replace('testing.', 'x'.repeat(1016))), /1024/);
     });
+    test('no field may be there twice', () => only(skill(SKILL.replace('---\n\n', 'name: ct-demo\n---\n\n')), /frontmatter/));
     test('it has to be there', () => only(skill('See [facts](references/facts.md).\n'), /no frontmatter/));
     test('it has to end', () => only(skill(SKILL.replace('---\n\n', '\n')), /no frontmatter/));
 });
@@ -121,6 +177,20 @@ test('SKILL.md has 20000 bytes at most', () => {
     fine(skill(fill(20000)));
     only(skill(fill(20001)), /20000/);
     only(skill(`${fill(19999)}ü`), /20000/);
+});
+
+describe('line breaks and characters nobody sees', () => {
+    // YAML starts a new line at some of them, so a hidden key could follow.
+    for (const code of [0x01, 0x08, 0x0b, 0x0c, 0x0d, 0x0e, 0x1f, 0x7f, 0x85, 0x2028, 0x2029,
+        0xad, 0x200b, 0x202e, 0x2066, 0xfeff, 0xe0041, 0xe000, 0xfe00, 0xfe0f, 0xe0100, 0xe01ef, 0x115f, 0x1160, 0x3164, 0x34f, 0x180b, 0x2065, 0xffa0, 0x2800, 0xe0080]) {
+        const sign = String.fromCodePoint(code);
+        test(`no U+${code.toString(16).padStart(4, '0')}`, () => {
+            only(skill(SKILL.replace('testing.', `testing.${sign}more`)), /SKILL\.md:3: invisible character/);
+            only({ 'docs/x.md': `a${sign}b\n` }, /docs\/x\.md:1: invisible character/);
+            only({ 'scripts/x.mjs': `a${sign}b\n` }, /scripts\/x\.mjs:1: invisible character/);
+        });
+    }
+    test('tabs and Windows line ends are fine', () => fine({ 'docs/x.md': 'a\tb\r\nc\r\n' }));
 });
 
 describe('links', () => {
@@ -205,7 +275,7 @@ describe('addresses of instances', () => {
     test('are found behind a public one', () => secret(doc('https://forum.church.tools https://my-church.church.tools'), 'docs/a.md:1', 'my-church'));
     test('are found in the name of a file', () => secret({ 'docs/my-church.church.tools.md': 'x\n' }, 'the name of a file', 'my-church'));
     test('public ones and placeholders are fine', () => {
-        fine(doc('EXAMPLE.CHURCH.TOOLS example.church.tools forum.church.tools www.church.tools api.church.tools <instance>.church.tools *.church.tools'));
+        fine(doc('EXAMPLE.CHURCH.TOOLS example.church.tools forum.church.tools blog.church.tools www.church.tools api.church.tools <instance>.church.tools *.church.tools'));
     });
 });
 

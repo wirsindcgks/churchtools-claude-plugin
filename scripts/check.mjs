@@ -17,8 +17,19 @@ const PLACES = [
     /^\.claude-plugin\/(plugin|marketplace)\.json$/,
     /^(\.github|assets|docs|evals|scripts|tests)\//,
     /^(\.gitattributes|\.gitignore|CLAUDE\.md|LICENSE|README\.md|SECURITY\.md)$/,
+    /^agents\/[^/]+\.md$/,
     /^skills\/[^/]+\/(SKILL\.md|references\/[^/]+)$/,
 ];
+/** What an agent may use: it reads and answers, and changes nothing. Not `Skill`: a skill can run commands while it loads. */
+const AGENT_TOOLS = new Set(['Read', 'Grep', 'Glob']);
+const WEB_TOOLS = new Set(['WebSearch', 'WebFetch']);
+/** The other agents read the code of users, which must not get out. */
+const WEB_AGENT = 'ct-researcher';
+/**
+ * What a reviewer cannot see: hidden orders to an agent, or a line break for YAML that is none for this check. Control and
+ * format characters, private use, line separators, everything Unicode says to show as nothing, and the blank braille sign.
+ */
+const INVISIBLE = /(?!\t)[\p{Cc}\p{Cf}\p{Co}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
 const MARKET_KEYS = new Set(['name', 'description', 'owner', 'plugins']);
 const PLUGIN_KEYS = new Set(['name', 'description', 'version', 'author', 'homepage', 'repository', 'license', 'keywords', 'source']);
 const BINARY = /\.(png|jpe?g|gif|webp|ico)$/i;
@@ -27,7 +38,7 @@ const OWN_TESTS = 'tests/check.test.mjs';
 const SAMPLES = /my-church|jane\.doe@[\w-]+|a@example\.com\.evil|(abcDEF123456)+/gi;
 
 const HOST = /[a-z0-9][a-z0-9-]*\.church\.tools/gi;
-const PUBLIC_HOSTS = new Set(['example', 'forum', 'www', 'api'].map((name) => `${name}.church.tools`));
+const PUBLIC_HOSTS = new Set(['example', 'forum', 'blog', 'www', 'api'].map((name) => `${name}.church.tools`));
 const MAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}/gi;
 const PUBLIC_MAIL = /^(.+@example\.(com|org)|extensions@churchtools\.de|noreply@anthropic\.com)$/i;
 /** Texts that only a real secret has. A placeholder such as `<token>`, `...` or `${token}` does not match. */
@@ -71,17 +82,30 @@ function withoutCode(lines) {
     return { text, unclosed: open?.line };
 }
 
-function checkFrontmatter(lines, name, folder) {
+/** `expected` is the name of the folder or file, `keys` are the only fields allowed. */
+function checkFrontmatter(lines, name, expected, keys) {
     const end = lines.indexOf('---', 1);
     if (lines[0] !== '---' || end < 0) return [`${name}: no frontmatter`];
     const head = lines.slice(1, end);
+    // Claude Code ends the frontmatter at the first "---", even inside a value.
+    if (head.some((line) => line.includes('---'))) return [`${name}: frontmatter has a "---" within`];
+    // YAML would read these as a key or a comment, or give up and drop all fields.
+    if (head.some((line) => /:\s*$|: .*:\s|\s#/.test(line))) return [`${name}: frontmatter has a value that YAML reads differently`];
     const field = (key) => head.find((line) => line.startsWith(`${key}: `))?.slice(key.length + 2) ?? '';
     const problems = [];
-    if (field('name') !== folder) problems.push(`${name}: name is not the folder's name "${folder}"`);
+    if (field('name') !== expected) problems.push(`${name}: name is not "${expected}"`);
     const description = field('description');
     if (!description.startsWith('Use when')) problems.push(`${name}: description does not start with "Use when"`);
     if (description.length > MAX_DESCRIPTION) problems.push(`${name}: description is longer than ${MAX_DESCRIPTION}`);
-    if (!head.every((line) => /^(name|description): /.test(line))) problems.push(`${name}: frontmatter has more than name and description`);
+    const found = head.map((line) => /^([a-z]+): /.exec(line)?.[1]);
+    if (!found.every((key, at) => keys.includes(key) && found.indexOf(key) === at)) {
+        problems.push(`${name}: frontmatter has more than one ${keys.join(', one ')}`);
+    }
+    // Without a list an agent gets every tool.
+    const mayUse = (tool) => AGENT_TOOLS.has(tool) || (expected === WEB_AGENT && WEB_TOOLS.has(tool));
+    if (keys.includes('tools') && !field('tools').split(',').every((tool) => mayUse(tool.trim()))) {
+        problems.push(`${name}: tools are missing or more than this agent may have`);
+    }
     return problems;
 }
 
@@ -125,6 +149,7 @@ const hasInstance = (text) => (text.match(HOST) ?? []).some((host) => !PUBLIC_HO
 function checkPrivate(lines, name) {
     return lines.flatMap((line, at) => {
         const problems = [];
+        if (INVISIBLE.test(line)) problems.push('invisible character');
         if (hasInstance(line)) problems.push('address of an instance');
         if ((line.match(MAIL) ?? []).some((mail) => !PUBLIC_MAIL.test(mail))) problems.push('e-mail address');
         if (SECRETS.some((secret) => secret.test(line)) || (line.match(/[A-Za-z0-9]{60,}/g) ?? []).some(isRandom)) {
@@ -189,9 +214,9 @@ export function checkPlugin(root) {
         if (!name.endsWith('.md')) continue;
         const { text, unclosed } = withoutCode(lines);
         if (unclosed) problems.push(`${name}:${unclosed}: code block without an end`);
-        if (name.startsWith('skills/')) {
+        if (/^(skills|agents)\//.test(name)) {
             lines.forEach((line, at) => {
-                if (/(^|\s)!`|```!/.test(line)) problems.push(`${name}:${at + 1}: a command that Claude Code runs when it loads the skill`);
+                if (/(^|\s)!`|```!/.test(line)) problems.push(`${name}:${at + 1}: a command that Claude Code runs when it loads the file`);
             });
         }
         texts.set(name, text);
@@ -203,7 +228,7 @@ export function checkPlugin(root) {
     if (!skills.length) problems.push('there are no skills');
     for (const skill of skills) {
         const folder = dirname(skill);
-        problems.push(...checkFrontmatter(files.get(skill), skill, folder.split('/')[1]));
+        problems.push(...checkFrontmatter(files.get(skill), skill, folder.split('/')[1], ['name', 'description']));
         if (readFileSync(join(root, skill)).length > MAX_SKILL_BYTES) problems.push(`${skill}: larger than ${MAX_SKILL_BYTES} bytes`);
         const known = new Set(linked.get(skill).map(({ file }) => file));
         for (const [name, text] of texts) {
@@ -211,6 +236,10 @@ export function checkPlugin(root) {
             if (!known.has(resolve(root, name))) problems.push(`${name}: not linked from its SKILL.md`);
             problems.push(...checkFacts(text, name));
         }
+    }
+    for (const [name, lines] of files) {
+        const [, agent] = /^agents\/(.+)\.md$/.exec(name) ?? [];
+        if (agent) problems.push(...checkFrontmatter(lines, name, agent, ['name', 'description', 'tools']));
     }
     return problems;
 }

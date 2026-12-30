@@ -23,7 +23,9 @@ A Claude Code plugin with knowledge about ChurchTools for people who build exten
 - The repo is public. No instance address, token, person, group name or ID of a real church, and nothing from private
   forum sections. The check finds only part of that: names, IDs and own domains need a human eye.
 - Skills are in English. Quote ChurchTools' own German texts where a reader has to recognise them.
+- Each fact has one home. Other skills name the skill that holds it.
+- Agents only read: no shell, no writing, no token.
 - A skill's `description` says when to use it, not what is in it. `SKILL.md` holds what is needed every time, the rest
   goes to `references/`.
 - Before review: `node --test tests/*.test.mjs`, `node scripts/check.mjs` and `claude plugin validate .`.
-- A new or changed skill is tried with `claude plugin eval .` (costs tokens, so not in CI).
+- A new or changed skill is tried with `claude plugin eval . --no-publish --allow-tools Agent WebSearch WebFetch` (costs tokens, so not in CI).
