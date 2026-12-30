@@ -28,4 +28,4 @@ A Claude Code plugin with knowledge about ChurchTools for people who build exten
 - A skill's `description` says when to use it, not what is in it. `SKILL.md` holds what is needed every time, the rest
   goes to `references/`.
 - Before review: `node --test tests/*.test.mjs`, `node scripts/check.mjs` and `claude plugin validate .`.
-- A new or changed skill is tried with `claude plugin eval .` (costs tokens, so not in CI).
+- A new or changed skill is tried with `claude plugin eval . --no-publish --allow-tools Agent WebSearch WebFetch` (costs tokens, so not in CI).

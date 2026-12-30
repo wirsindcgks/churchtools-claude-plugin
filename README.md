@@ -66,7 +66,7 @@ address of your instance, tokens or names.
 node --test tests/*.test.mjs        # tests of the check
 node scripts/check.mjs              # links, marks, sizes, private data
 claude plugin validate .
-claude plugin eval . --no-publish   # tries the skills on realistic tasks, costs tokens
+claude plugin eval . --no-publish --allow-tools Agent WebSearch WebFetch   # tries the skills, costs tokens
 ```
 
 ## License
