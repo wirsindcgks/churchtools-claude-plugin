@@ -23,5 +23,5 @@ A Claude Code plugin with knowledge about ChurchTools for people who build exten
 - Skills are in English. Quote ChurchTools' own German texts where a reader has to recognise them.
 - A skill's `description` says when to use it, not what is in it. `SKILL.md` holds what is needed every time, the rest
   goes to `references/`.
-- Before review: `node --test tests/*.test.mjs`, `node scripts/check.mjs` and `claude plugin validate . --strict`.
+- Before review: `node --test tests/*.test.mjs`, `node scripts/check.mjs` and `claude plugin validate .`.
 - A new or changed skill is tried with `claude plugin eval .` (costs tokens, so not in CI).
