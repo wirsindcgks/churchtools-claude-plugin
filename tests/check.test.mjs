@@ -128,7 +128,10 @@ describe('agents', () => {
     test('the description has 1024 characters at most', () => only(agent(HEAD.replace('testing.', 'x'.repeat(1016))), /1024/));
     test('a list does not go on in the next line', () => only(agent(`${HEAD}\n  , Bash`), /ct-helper\.md: frontmatter/));
     test('without a list it would have all tools', () => only(agent(HEAD.replace(/\ntools.*/, '')), /ct-helper\.md: tools/));
-    test('an empty list is none', () => only(agent(HEAD.replace(/tools.*/, 'tools: ')), /ct-helper\.md: tools/));
+    test('an empty list is none', () => {
+        only(agent(HEAD.replace(/tools.*/, 'tools: ')), /ct-helper\.md: frontmatter/);
+        only(agent(HEAD.replace(/tools.*/, 'tools: ,')), /ct-helper\.md: tools/);
+    });
     test('a second list does not slip through', () => only(agent(`${HEAD}\ntools: Bash`), /frontmatter/));
     for (const line of ['permissionMode: bypassPermissions', 'hooks: {}', 'mcpServers: x', 'model: opus']) {
         test(`no "${line}"`, () => only(agent(`${HEAD}\n${line}`), /ct-helper\.md: frontmatter/));
