@@ -48,7 +48,8 @@ Each fact has one home; other skills name that skill. So the store and rights mo
 **Agents only read.** `ct-researcher` reads pages from the web, so it gets no shell and no token: a text on a page could otherwise
 make it act on an instance. #5 asked for read-only access to a test instance. Instead the agent returns the smallest set of
 `GET` requests that decides the question, and the user decides about them. `ct-reviewer` has no web access, since it reads the
-user's code. The check allows only reading tools for agents.
+user's code, and `ct-researcher` is told not to read it. Both read the plugin's knowledge as files instead of loading skills, because
+a skill, for example one of the project, can run commands while it loads. The check has a short list of tools for agents.
 
 **Contract tests** (owner's request): `ct-extension` offers them when an extension writes to ChurchTools or its setup
 creates objects or rights, because there a fake that is wrong hides real errors. The same cases run against a fake in
@@ -64,8 +65,9 @@ newest measurement wins.
 ## Checks
 
 - `scripts/check.mjs`: frontmatter, sizes, links, marks of the facts in reference files, private data, nothing that
-  runs on the computers of users, reading tools only for agents, equal versions. It names places only and never repeats what it found, since the output of CI is public.
-- Sample code in the skills is type-checked and tried by hand when it changes.
+  runs on the computers of users, a short list of tools for agents, equal versions. It names places only and never repeats what it found, since the output of CI is public.
+- `tests/samples.test.mjs` tries the sample code of `ct-store` and `ct-permissions`. Sample code is type-checked by hand when it
+  changes.
 - `evals/`: realistic tasks, run with and without the plugin before a release.
 
 ## Left to the builder
