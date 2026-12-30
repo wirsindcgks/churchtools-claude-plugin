@@ -107,13 +107,25 @@ describe('nothing that runs on the computers of users', () => {
 
 describe('agents', () => {
     const agent = (head, name = 'ct-helper') => ({ [`agents/${name}.md`]: `---\n${head}\n---\n\nYou help.\n` });
-    const HEAD = 'name: ct-helper\ndescription: Use when testing.\ntools: Read, Grep, Glob, Skill, WebSearch, WebFetch';
+    const HEAD = 'name: ct-helper\ndescription: Use when testing.\ntools: Read, Grep, Glob';
     test('one that only reads is fine', () => fine(agent(HEAD)));
     test('the name is the one of the file', () => only(agent(HEAD, 'other'), /agents\/other\.md: name/));
     test('the description starts with its trigger', () => only(agent(HEAD.replace('Use when', 'Helps')), /Use when/));
-    for (const tool of ['Bash', 'Write', 'Edit', 'mcp__x__y', '*', 'Bash(git:*)', 'read']) {
+    // A skill can run commands while it loads, and another agent can have more tools.
+    for (const tool of ['Bash', 'PowerShell', 'Write', 'Edit', 'NotebookEdit', 'Skill', 'Agent', 'Task', 'mcp__x__y', '*', 'Bash(git:*)', 'read']) {
         test(`it may not have ${tool}`, () => only(agent(`${HEAD}, ${tool}`), /ct-helper\.md: tools/));
     }
+    for (const tool of ['WebSearch', 'WebFetch']) {
+        test(`only the researcher may have ${tool}`, () => {
+            fine(agent(`${HEAD}, ${tool}`.replace('ct-helper', 'ct-researcher'), 'ct-researcher'));
+            only(agent(`${HEAD}, ${tool}`.replace('ct-helper', 'ct-reviewer'), 'ct-reviewer'), /ct-reviewer\.md: tools/);
+        });
+    }
+    test('the second agent is checked too', () => {
+        only({ ...agent(HEAD.replace('ct-helper', 'ct-a'), 'ct-a'), ...agent(`${HEAD}, Bash`.replace('ct-helper', 'ct-b'), 'ct-b') }, /ct-b\.md: tools/);
+    });
+    test('it needs a frontmatter', () => only({ 'agents/ct-helper.md': 'You help.\n' }, /ct-helper\.md: no frontmatter/));
+    test('the description has 1024 characters at most', () => only(agent(HEAD.replace('testing.', 'x'.repeat(1016))), /1024/));
     test('without a list it would have all tools', () => only(agent(HEAD.replace(/\ntools.*/, '')), /ct-helper\.md: tools/));
     test('an empty list is none', () => only(agent(HEAD.replace(/tools.*/, 'tools: ')), /ct-helper\.md: tools/));
     test('a second list does not slip through', () => only(agent(`${HEAD}\ntools: Bash`), /frontmatter/));
@@ -129,6 +141,14 @@ describe('agents', () => {
 });
 
 describe('frontmatter', () => {
+    // Claude Code ends it at the first "---", even inside a value, and all that follows would be text.
+    for (const text of ['Use when testing ---', 'Use when --- testing.', 'Use when testing----']) {
+        test(`no "---" within: ${text}`, () => {
+            only(skill(SKILL.replace('Use when testing.', text)), /SKILL\.md: frontmatter .*---/);
+            only({ 'agents/ct-helper.md': `---\nname: ct-helper\ndescription: ${text}\ntools: Read\n---\n\nx\n` }, /ct-helper\.md: frontmatter .*---/);
+        });
+    }
+    test('two dashes are fine', () => fine(skill(SKILL.replace('testing.', 'testing -- a lot.'))));
     test('the name is the one of the folder', () => only(skill(SKILL.replace('name: ct-demo', 'name: other')), /name/));
     test('the description starts with its trigger', () => only(skill(SKILL.replace('Use when', 'Explains')), /Use when/));
     test('the description has 1024 characters at most', () => {
@@ -145,6 +165,18 @@ test('SKILL.md has 20000 bytes at most', () => {
     fine(skill(fill(20000)));
     only(skill(fill(20001)), /20000/);
     only(skill(`${fill(19999)}ü`), /20000/);
+});
+
+describe('line breaks and characters nobody sees', () => {
+    // YAML starts a new line at some of them, so a hidden key could follow.
+    for (const code of [0x01, 0x08, 0x0b, 0x0c, 0x0d, 0x0e, 0x1f, 0x7f, 0x85, 0x2028, 0x2029]) {
+        const sign = String.fromCodePoint(code);
+        test(`no U+${code.toString(16).padStart(4, '0')}`, () => {
+            only(skill(SKILL.replace('testing.', `testing.${sign}hooks: x`)), /SKILL\.md:3: control character/);
+            only({ 'docs/x.md': `a${sign}b\n` }, /docs\/x\.md:1: control character/);
+        });
+    }
+    test('tabs and Windows line ends are fine', () => fine({ 'docs/x.md': 'a\tb\r\nc\r\n' }));
 });
 
 describe('links', () => {

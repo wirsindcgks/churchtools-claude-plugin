@@ -20,8 +20,13 @@ const PLACES = [
     /^agents\/[^/]+\.md$/,
     /^skills\/[^/]+\/(SKILL\.md|references\/[^/]+)$/,
 ];
-/** What an agent may use: it reads and answers, and changes nothing. */
-const AGENT_TOOLS = new Set(['Read', 'Grep', 'Glob', 'Skill', 'WebSearch', 'WebFetch']);
+/** What an agent may use: it reads and answers, and changes nothing. Not `Skill`: a skill can run commands while it loads. */
+const AGENT_TOOLS = new Set(['Read', 'Grep', 'Glob']);
+const WEB_TOOLS = new Set(['WebSearch', 'WebFetch']);
+/** The other agents read the code of users, which must not get out. */
+const WEB_AGENT = 'ct-researcher';
+/** Everything unusual that an editor hides, and that starts a new line for YAML but not for this check. */
+const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2028\u2029]/;
 const MARKET_KEYS = new Set(['name', 'description', 'owner', 'plugins']);
 const PLUGIN_KEYS = new Set(['name', 'description', 'version', 'author', 'homepage', 'repository', 'license', 'keywords', 'source']);
 const BINARY = /\.(png|jpe?g|gif|webp|ico)$/i;
@@ -79,6 +84,8 @@ function checkFrontmatter(lines, name, expected, keys) {
     const end = lines.indexOf('---', 1);
     if (lines[0] !== '---' || end < 0) return [`${name}: no frontmatter`];
     const head = lines.slice(1, end);
+    // Claude Code ends the frontmatter at the first "---", even inside a value.
+    if (head.some((line) => line.includes('---'))) return [`${name}: frontmatter has a "---" within`];
     const field = (key) => head.find((line) => line.startsWith(`${key}: `))?.slice(key.length + 2) ?? '';
     const problems = [];
     if (field('name') !== expected) problems.push(`${name}: name is not "${expected}"`);
@@ -90,8 +97,9 @@ function checkFrontmatter(lines, name, expected, keys) {
         problems.push(`${name}: frontmatter has more than one ${keys.join(', one ')}`);
     }
     // Without a list an agent gets every tool.
-    if (keys.includes('tools') && !field('tools').split(',').every((tool) => AGENT_TOOLS.has(tool.trim()))) {
-        problems.push(`${name}: tools are missing or do more than read`);
+    const mayUse = (tool) => AGENT_TOOLS.has(tool) || (expected === WEB_AGENT && WEB_TOOLS.has(tool));
+    if (keys.includes('tools') && !field('tools').split(',').every((tool) => mayUse(tool.trim()))) {
+        problems.push(`${name}: tools are missing or more than this agent may have`);
     }
     return problems;
 }
@@ -136,6 +144,7 @@ const hasInstance = (text) => (text.match(HOST) ?? []).some((host) => !PUBLIC_HO
 function checkPrivate(lines, name) {
     return lines.flatMap((line, at) => {
         const problems = [];
+        if (CONTROL.test(line)) problems.push('control character');
         if (hasInstance(line)) problems.push('address of an instance');
         if ((line.match(MAIL) ?? []).some((mail) => !PUBLIC_MAIL.test(mail))) problems.push('e-mail address');
         if (SECRETS.some((secret) => secret.test(line)) || (line.match(/[A-Za-z0-9]{60,}/g) ?? []).some(isRandom)) {
