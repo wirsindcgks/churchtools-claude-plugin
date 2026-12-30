@@ -34,5 +34,5 @@ and its tests.
 
 - `check/undetectable-identities`: names, IDs, instances with an own domain and unusual passwords cannot be found by
   a pattern. The check finds `*.church.tools`, e-mail addresses and usual forms of secrets; the rest needs a person.
-- `agents/researcher-web-access` (proposed): `ct-researcher` has `Read` and web access at the same time. That it reads no private
+- `agents/researcher-web-access`: `ct-researcher` has `Read` and web access at the same time. That it reads no private
   files is an instruction, not a technical limit. The user's permissions for web access are the last barrier.
