@@ -19,14 +19,15 @@ copies the data itself. It fits for persons and finance. For anything else, or f
 
 ## Traps in the boilerplate
 
-- **Without `X_ADAPTER_AUTH` it does not stop, but uses a text that is public in the source.** Refuse to start instead.
+- **Without `X_ADAPTER_AUTH` it does not stop, but uses a text that is public in the source.** `.env-example` has a sample value, too. Refuse to start instead.
   [code]
-- `SAFE_MODE` is on by default and the README does not name it: writing seems to work, answers with made-up IDs and changes
+- `SAFE_MODE` is on by default. The README does not name it, only `.env-example` does: writing seems to work, answers with made-up IDs and changes
   nothing. [code]
 - The sample sets `create` and `update`, but `lib/api.js` looks for `post` and `put`. Those addresses then do not exist.
   [code]
-- `getClient(host, headers)` is called with the headers only. All connections then share one client, so with two churches the
-  data of one can end up at the other. [code]
+- `getClient(host, headers)` is called with the headers only. So your client gets no headers, and all connections share one
+  entry in the list of clients. Repair both: if only the headers arrive, the second church works with the login of the
+  first. Use address **and** login as the key, since two churches can use the same system. [code]
 - It writes whole error answers to the log, and those can hold personal data. [code]
 
 Check these in the version you start from, they may be fixed by now. The header with the address of the other system comes from
