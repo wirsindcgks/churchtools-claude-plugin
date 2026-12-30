@@ -15,8 +15,9 @@ import { defineConfig, loadEnv } from 'vite';
 /** Whether a request comes from the dev server's own page on this computer. */
 function isOwnPage({ host = '', origin, 'sec-fetch-site': site }: IncomingHttpHeaders): boolean {
     if (!/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host)) return false;
-    if (site !== undefined && site !== 'same-origin') return false;
-    return origin === undefined || origin === `http://${host}` || origin === `https://${host}`;
+    const ownOrigin = origin === `http://${host}` || origin === `https://${host}`;
+    // A picture on a foreign page sends no origin, so without `Sec-Fetch-Site` a missing origin is not enough.
+    return site === undefined ? ownOrigin : site === 'same-origin' && (origin === undefined || ownOrigin);
 }
 
 export default defineConfig(({ command, mode }) => {

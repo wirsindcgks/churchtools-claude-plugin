@@ -58,3 +58,5 @@ The server enforces rights; hiding a button only spares the user an error. Tell 
 Store the ID of each created object at once, so that an interrupted setup can go on. Reuse an object by its **stored ID**. If
 only the name matches, somebody else may have made it: show the group with its members and let the administrator decide
 before it gets any rights.
+A stored ID is only as safe as its category: whoever may write there can point the setup at their own group. So only
+administrators get the right to write to the setup's category, and the setup names the group before it gives rights.
