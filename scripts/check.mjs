@@ -9,8 +9,17 @@ const MAX_DESCRIPTION = 1024;
 const MARK = /\[(measured \d+\.\d+(\.\d+)?|documented|code|assumed)\]/;
 /** Folders git ignores or keeps for itself. */
 const SKIP = new Set(['.git', '.worktrees', '.superpowers', 'node_modules', 'evals/results']);
-/** What a plugin may hold that runs or acts on the computers of its users. This one has none of it (agents: #5). */
-const RUNS = /^(hooks|bin|monitors|commands|agents)\/|^(\.mcp|\.lsp|settings)\.json$/i;
+/**
+ * The only places for files. Claude Code loads hooks, servers, commands and more from other folders of a plugin, and that
+ * list grows, so everything unknown is refused.
+ */
+const PLACES = [
+    /^\.claude-plugin\/(plugin|marketplace)\.json$/,
+    /^(\.github|assets|docs|evals|scripts|tests)\//,
+    /^(\.gitattributes|\.gitignore|CLAUDE\.md|LICENSE|README\.md|SECURITY\.md)$/,
+    /^skills\/[^/]+\/(SKILL\.md|references\/[^/]+)$/,
+];
+const MARKET_KEYS = new Set(['name', 'description', 'owner', 'plugins']);
 const PLUGIN_KEYS = new Set(['name', 'description', 'version', 'author', 'homepage', 'repository', 'license', 'keywords', 'source']);
 const BINARY = /\.(png|jpe?g|gif|webp|ico)$/i;
 /** Holds made-up examples of everything the check looks for. Only these are fine there, a real secret is not. */
@@ -99,7 +108,7 @@ function checkFacts(text, name) {
     return text.flatMap((line, at) => {
         // An indented bullet belongs to the fact or step above it. Any other bullet would slip through.
         const above = text.slice(0, at).findLast((other) => /^\S/.test(other)) ?? '';
-        if (/^( ?[*+]| -|-(?=\t)|>\s*[-*+])\s/.test(line) || (/^\s+[-*+] /.test(line) && !/^(-|\d+\.) /.test(above))) {
+        if (/^( ?[*+]| -|-(?=\t)|\s*>[\s>]*[-*+])\s/.test(line) || (/^\s+[-*+]\s/.test(line) && !/^(-|\d+\.) /.test(above))) {
             return [`${name}:${at + 1}: write a fact with "- " at the start of the line`];
         }
         if (!line.startsWith('- ')) return [];
@@ -138,8 +147,10 @@ function checkManifests(root) {
     const plugin = read('plugin.json');
     const market = read('marketplace.json');
     if (problems.length) return problems;
+    if (!plugin?.version) return ['.claude-plugin/plugin.json: no version'];
     const plugins = market?.plugins;
     if (plugins?.length !== 1 || !plugins[0]) return ['.claude-plugin/marketplace.json: not exactly one plugin'];
+    if (!Object.keys(market).every((key) => MARKET_KEYS.has(key))) problems.push('.claude-plugin/marketplace.json: unknown key');
     if (plugins[0].source !== './') problems.push('.claude-plugin/marketplace.json: source is not this repo ("./")');
     for (const [file, entry] of [['plugin.json', plugin], ['marketplace.json', plugins[0]]]) {
         if (!Object.keys(entry).every((key) => PLUGIN_KEYS.has(key))) problems.push(`.claude-plugin/${file}: unknown key, hooks and servers are not allowed`);
@@ -160,7 +171,10 @@ export function checkPlugin(root) {
             problems.push(`the name of a file holds something private (${inName[0].slice('name:1: '.length)})`);
             continue;
         }
-        if (RUNS.test(name)) problems.push(`${name}: runs on the computers of users, this plugin has nothing of that kind`);
+        if (!PLACES.some((place) => place.test(name))) {
+            problems.push(`${name}: not a known place, see PLACES in scripts/check.mjs`);
+            continue;
+        }
         if (BINARY.test(name)) continue;
         const content = readFileSync(join(root, name));
         if (content.includes(0)) problems.push(`${name}: not UTF-8 text, so it cannot be checked`);
@@ -177,7 +191,7 @@ export function checkPlugin(root) {
         if (unclosed) problems.push(`${name}:${unclosed}: code block without an end`);
         if (name.startsWith('skills/')) {
             lines.forEach((line, at) => {
-                if (/(^|\s)!`|^\s*```!/.test(line)) problems.push(`${name}:${at + 1}: a command that Claude Code runs when it loads the skill`);
+                if (/(^|\s)!`|```!/.test(line)) problems.push(`${name}:${at + 1}: a command that Claude Code runs when it loads the skill`);
             });
         }
         texts.set(name, text);

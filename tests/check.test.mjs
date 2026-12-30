@@ -51,6 +51,10 @@ describe('the plugin as a whole', () => {
     test('every skill is checked, not only the first', () => {
         only({ 'skills/ct-zzz/SKILL.md': '---\nname: other\ndescription: Use when testing.\n---\n' }, /ct-zzz\/SKILL\.md: name/);
     });
+    test('without a version it is broken', () => {
+        only({ [PLUGIN_FILE]: '{}', [MARKET_FILE]: market({ version: undefined }) }, /plugin\.json: no version/);
+    });
+    test('a plugin.json with null is no crash', () => only({ [PLUGIN_FILE]: 'null' }, /plugin\.json: /));
     test('both manifests need the same version', () => only({ [MARKET_FILE]: market({ version: '0.2.0' }) }, /version/));
     for (const file of [PLUGIN_FILE, MARKET_FILE]) {
         test(`a broken ${file} is named without its content`, () => {
@@ -62,9 +66,21 @@ describe('the plugin as a whole', () => {
 });
 
 describe('nothing that runs on the computers of users', () => {
-    for (const file of ['hooks/hooks.json', 'hooks/other.mjs', '.mcp.json', '.lsp.json', 'bin/tool', 'monitors/monitors.json', 'settings.json', 'commands/x.md', 'agents/x.md', 'Hooks/hooks.json', '.MCP.json']) {
-        test(`no ${file}`, () => only({ [file]: '{}' }, /runs on the computers/));
+    for (const file of ['hooks/hooks.json', 'hooks/other.mjs', '.mcp.json', '.lsp.json', 'bin/tool', 'monitors/monitors.json', 'settings.json', 'commands/x.md', 'agents/x.md', 'Hooks/hooks.json', '.MCP.json',
+        'workflows/x.js', 'output-styles/x.md', 'themes/x.json', '.claude/settings.json', 'something-new/x.txt']) {
+        test(`no ${file}`, () => only({ [file]: '{}' }, /not a known place/));
     }
+    for (const file of ['skills/SKILL.md', 'skills/ct-other/skill.md', 'skills/ct-demo/scripts/x.mjs', 'skills/ct-demo/references/deep/SKILL.md']) {
+        test(`no ${file}`, () => only({ [file]: 'x\n' }, /not a known place/));
+    }
+    test('the same names further down are fine', () => fine({ 'docs/hooks/x.md': 'Now: !`date`\n', 'docs/commands/x.md': 'x\n' }));
+    test('the usual entries of a manifest are fine', () => {
+        const more = { name: 'x', description: 'x', author: { name: 'x' }, homepage: 'x', repository: 'x', license: 'MIT', keywords: [] };
+        fine({ [PLUGIN_FILE]: JSON.stringify({ version: '0.1.0', ...more }), [MARKET_FILE]: market(more) });
+    });
+    test('no other root for the plugin', () => {
+        only({ [MARKET_FILE]: JSON.stringify({ metadata: { pluginRoot: './x' }, plugins: [{ version: '0.1.0', source: './' }] }) }, /marketplace\.json: unknown key/);
+    });
     test('no MCP server in plugin.json', () => only({ [PLUGIN_FILE]: '{"version":"0.1.0","mcpServers":{}}' }, /plugin\.json: .*key/));
     test('no plugin from another place', () => {
         only({ [MARKET_FILE]: market({ source: 'https://example.com/x' }) }, /marketplace\.json: .*source/);
@@ -79,7 +95,7 @@ describe('nothing that runs on the computers of users', () => {
     for (const line of ['hooks: {}', '"hooks": {}', '{hooks: {}}', 'allowed-tools: Bash']) {
         test(`no "${line}" in the frontmatter`, () => only(skill(SKILL.replace('---\n\n', `${line}\n---\n\n`)), /SKILL\.md: frontmatter/));
     }
-    for (const text of ['Now: !`date`', '!`date`', '```!\ndate\n```']) {
+    for (const text of ['Now: !`date`', '!`date`', '```!\ndate\n```', '````!\ndate\n````', '   ```!\n   date\n   ```', '> ```! date', 'Now ```!date```']) {
         test(`no command in a skill: ${JSON.stringify(text)}`, () => only(skill(`${SKILL}${text}\n`), /SKILL\.md:9: .*command/));
     }
     test('no command in a reference file', () => only(facts('Now: !`date`'), /facts\.md:6: .*command/));
@@ -134,6 +150,8 @@ describe('links', () => {
     test('the target of a reference link counts', () => {
         fine({ ...doc('[x][y]\n\n[y]: b.md'), 'docs/b.md': 'x\n' });
         only(doc('[x][y]\n\n[y]: gone.md'), /a\.md:3: dead link/);
+        only(doc('[x][y]\n\n  [y]: gone.md'), /a\.md:3: dead link/);
+        fine({ ...doc('[x][y]\n\n[y]: b.md "Title"'), 'docs/b.md': 'x\n' });
     });
     test('a reference file needs one from its skill', () => only({ 'skills/ct-demo/references/lost.md': FACTS }, /lost\.md: not linked/));
 });
@@ -155,13 +173,17 @@ describe('marks in reference files', () => {
     }
     test('it may stand on a later line of the fact', () => fine(facts('- A long fact\n  that goes on. [code]\n  - a detail')));
     test('other bullet signs would slip through, so they are refused', () => {
-        for (const text of ['* Fact.', '+ Fact.', ' - Fact.', '-\tFact.', '> - Fact.', 'A text.\n  - Fact.']) only(facts(`\n${text}`), /facts\.md:[78]: .*"- "/);
+        for (const text of ['* Fact.', '+ Fact.', ' - Fact.', '-\tFact.', '> - Fact.', '>- Fact.', '> * Fact.', '> > - Fact.', ' * Fact.', 'A text.\n  * Fact.', 'A text.\n  -\tFact.', 'A text.\n  - Fact.']) only(facts(`\n${text}`), /facts\.md:[78]: .*"- "/);
     });
     test('numbered lists are advice and need none', () => fine(facts('1. Do this.')));
     test('details of a numbered step are advice too', () => fine(facts('1. Do this.\n   - like so')));
     test('tables are left to people', () => fine(facts('| A | B |\n|---|---|\n| fact | x |')));
     test('code is not a fact', () => fine(facts('```yaml\n- item\n```')));
     test('after a code block facts count again', () => only(facts('```yaml\n- item\n```\n- No mark.'), /facts\.md:9: fact without/));
+    test('the line that says so starts with it', () => {
+        only({ [FACTS_FILE]: '# Facts\n\nSee Marks: here.\n' }, /"Marks:"/);
+        only({ [FACTS_FILE]: '# Facts\n\nMarks: x.\nNote: No platform facts: x.\n\n- One.\n' }, /fact without/);
+    });
     test('the file has to say what it holds', () => only({ [FACTS_FILE]: '# Facts\n\n- One.\n' }, /"Marks:"/));
     test('a file without platform facts says so', () => fine({ [FACTS_FILE]: 'No platform facts: a how-to.\n\n- One.\n' }));
     test('SKILL.md mixes facts and advice and is left to people', () => fine(skill(`${SKILL}\nMarks: here.\n\n- Advice.\n`)));
@@ -176,7 +198,7 @@ function secret(files, place, hidden) {
 }
 
 describe('addresses of instances', () => {
-    for (const file of ['docs/a.md', 'evals/x/case.yaml', 'scripts/x.mjs', 'data.json', 'tests/other.mjs', 'docs/results/a.txt']) {
+    for (const file of ['docs/a.md', 'evals/x/case.yaml', 'scripts/x.mjs', 'docs/data.json', 'tests/other.mjs', 'docs/results/a.txt']) {
         test(`are found in ${file}`, () => secret({ [file]: 'https://my-church.church.tools/api\n' }, `${file}:1`, 'my-church'));
     }
     test('are found in capitals', () => secret(doc('MY-CHURCH.CHURCH.TOOLS'), 'docs/a.md:1', 'my-church'));
@@ -255,6 +277,11 @@ describe('secrets', () => {
         only(doc(`user@${'a1b2'.repeat(10)}`), /secret/);
     });
     test('a header token may hold other signs', () => only(doc(`Bearer ${'ab+/=-1234'}`), /secret/));
+    test('capitals make no difference', () => {
+        only(doc('LOGIN_TOKEN=abcDEF123456'), /secret/);
+        only(doc('LOGIN_TOKEN='.concat('xY'.repeat(10))), /secret/);
+        only(doc('cookie: a=abcDEF123456'), /secret/);
+    });
     test('a word behind a header name is none', () => fine(doc('Login administrators, Bearer authentication')));
     test('passwords with $ or without digits are not found, a person has to look', () => fine(doc('CT_PASSWORD=ab$cdef1234 password=onlyletters')));
     test('the commit an action is pinned to is none', () => fine(doc(`uses: actions/checkout@${'a1b2'.repeat(10)}`)));
