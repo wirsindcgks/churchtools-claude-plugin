@@ -1,0 +1,7 @@
+.worktrees/
+.superpowers/
+node_modules/
+.claude/settings.local.json
+CLAUDE.local.md
+docs/threat-model/open-gaps.private.md
+evals/results/
