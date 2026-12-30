@@ -29,5 +29,5 @@ and its tests.
 
 ## Accepted risks
 
-- `check/undetectable-identities` (proposed): names, IDs, instances with an own domain and unusual passwords cannot be found by
+- `check/undetectable-identities`: names, IDs, instances with an own domain and unusual passwords cannot be found by
   a pattern. The check finds `*.church.tools`, e-mail addresses and usual forms of secrets; the rest needs a person.
