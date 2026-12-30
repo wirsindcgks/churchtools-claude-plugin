@@ -9,7 +9,9 @@ person, and a weak one: the token is a permanent password and ends up in the bro
 logs. So:
 
 1. Use an account for displays only, that can read what is shown and nothing else: no persons, no writing.
-2. Whoever can reach the device or its settings has the token. If it leaks, change the password of the account.
+2. Whoever can reach the device or its settings has the token. If it leaks, change the password of the account **and** archive the group that gives it
+   its rights: somebody may still be logged in, and archiving can take a while
+   to work. See "Service users" in the skill `ct-permissions`.
 3. Never use this for a person's own account, and never put such an address in a chat, an e-mail or a repository.
 
 ## How ChurchTools treats such an address
@@ -42,7 +44,7 @@ What follows for the program:
 2. Load the whole page again with the full address when `/whoami` says that the session is over, with a growing pause between
    attempts, and once a day at a quiet time, at a random minute, to get updates.
 3. Never send `location.href` to a log or an error service, and load no scripts from elsewhere: the token is in it. Taking it out
-   of the address bar hides it from people at the screen, but then a reload by hand ends at the login page.
+   of the address bar hides it from people at the screen, but once the session is over a reload by hand then ends at the login page.
 4. Show the last good content when a request fails, and a small sign with the time of the last success. Never an empty
    screen, never a raw error. Hide content that is only right at a certain time once it is over.
    Stored content belongs to one account: keep it under the person's ID and delete it when another one is logged in. A service

@@ -22,7 +22,7 @@ source, `[assumed]` not checked.
 | Copy or react to data regularly | a job with a service account and a login token |
 | People log in to your program with ChurchTools | OAuth: [login with ChurchTools](references/oauth.md) |
 | An extension needs secrets, background work or rights per entry | extension plus server; the user is proven by OAuth |
-| A website shows calendars or groups | a server that fetches and caches; the browser of a visitor never calls ChurchTools with a token |
+| A website shows calendars or groups | a server that fetches and caches; the browser of a visitor never calls ChurchTools with a token: every visitor could read it, and all share one limit of requests |
 | A screen without a person | [displays](references/displays.md) |
 | ChurchTools' own sync of persons or finance with another system | [sync adapter](references/sync-adapter.md), here ChurchTools calls you |
 
@@ -69,7 +69,7 @@ The limit is 600 requests per minute for the whole address, and after `429` a pa
 
 - JavaScript: `@churchtools/churchtools-client`; its traps are in the skill `ct-api`. `ct-utils` adds typed errors and waiting,
   also in Node.
-- PHP: there is no official package on Packagist. `SimpleClient` in `github.com/lub90/ct-php-client` sets the header and the
+- PHP: we found no official package on Packagist. `SimpleClient` in `github.com/lub90/ct-php-client` sets the header and the
   address, but does not handle `429`. [code] In Guzzle the base address
   has to end with a slash and paths must not begin with one, or `/api` gets lost. [measured 3.136]
 

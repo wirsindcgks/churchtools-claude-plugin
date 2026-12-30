@@ -20,7 +20,8 @@ Each step first looks whether an earlier run has done it, by the stored ID, and 
 continues and creates nothing twice.
 
 1. Check rights and requirements.
-2. Create the category for the setup itself. If one with its name is there already, or two are, show it with everybody who may
+2. Create the category for the setup itself. Whoever has no `view custom category` on all categories (`-1`) does not see one that
+   somebody else made, so give or ask for that right first. If one with its name is there already, or two are, show it with everybody who may
    write to it, and go on only when an administrator confirms it: somebody else may have made it.
 3. Create the other categories, then create or choose the groups. **Store each ID at once, before the next step.**
 4. Look up the numbers of the rights, give them to the roles in one `bulk`, and read them back.

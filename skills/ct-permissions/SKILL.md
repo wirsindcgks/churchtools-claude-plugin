@@ -21,7 +21,7 @@ source, `[assumed]` not checked.
   [measured 3.137]
 - What the status gives, no group takes away. Even a new person with the lowest status can have some rights. [measured 3.136]
 - Rights of a group work while its status is "active" or "ended", not as a draft and not when archived. Archiving a group is
-  a way to switch all its rights off, with the delay described below. [documented]
+  a way to switch all its rights off. [documented] Whether that works at once was not measured, so expect the delay described below.
 - **Global rights and rights inside a group are two systems.** The latter have names with a `+` (`+see persons`) and count only
   for that group. They cannot be given to a person directly. Subgroups inherit them if the right is given that way and the parent group has
   inheritance switched on. [measured 3.138]
@@ -65,10 +65,10 @@ export function mayFor(rights: Rights, module: string, right: string, id: number
 - A right that is given works at once, also in a running session. [measured 3.137]
 - **A right that is taken away can keep working for up to 45 minutes.** [measured 3.137] On 3.138 one taken from a group role
   ended at once; that was tried with a calendar right only. [measured 3.138]
-- `DELETE /permissions/...` does not clear the cache of rights, `POST /permissions/bulk` does. [documented]
+- `DELETE /permissions/...` does not clear the cache of rights, `POST /permissions/bulk` (since 3.138) does. [documented]
 
-So take rights away through `bulk`, and still plan for the delay. A new password ends the login token of an account; whether it
-ends open sessions is not known, and OAuth tokens stay valid.
+So take rights away through `bulk` where it exists, and still plan for the delay. A new password ends the login token of an account; whether it
+ends open sessions is not known, and OAuth tokens stay valid after a reset by an administrator.
 
 ## Which right for what
 

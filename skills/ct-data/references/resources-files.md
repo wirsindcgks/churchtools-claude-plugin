@@ -42,8 +42,9 @@ There is no file storage for extensions. What works is a wiki category of its ow
 
 - `POST /files/wiki_{categoryId}/{pageGuid}` uploads to a page, as `FormData` with the field `files[]` and the CSRF token.
   [measured 3.136]
-- Creating the category wants `inMenu` and `fileAccessWithoutPermission` spelled out, or answers `400`. Take `false` for the second: `true`
-  gives the files to people without the right on the category. [measured 3.136]
+- Creating the category wants `inMenu` and `fileAccessWithoutPermission` spelled out, or answers `400`. [measured 3.136]
+- Take `false` for `fileAccessWithoutPermission`: going by its name, `true` gives the files to people without the right on the
+  category. [assumed]
 - With `inMenu: false` it is not hidden from editors, but moves to a group "Ausgeblendet". [measured 3.136]
 - A page can be read by its title, but only changed by its `guid`. [measured 3.136]
 - The list of pages has no pagination, so `getAllPages` of the client fails on it. [measured 3.136]

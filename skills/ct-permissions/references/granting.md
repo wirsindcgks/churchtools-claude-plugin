@@ -24,7 +24,7 @@ in `churchgroup`, see [setup](setup.md).
 - The origins need "administer persons" even for the own person, so a display or service user cannot explain itself.
   [measured 3.137]
 - `data_id` is required for rights with a selection and forbidden for plain yes/no rights; both mistakes answer `400`.
-  [measured 3.136]
+  [measured 3.138]
 - Giving a locked right answers `403`, even if the role already has it. [measured 3.138]
 
 ## Give and take
@@ -44,13 +44,14 @@ in `churchgroup`, see [setup](setup.md).
 - `dataId` is always a list, also for one ID; `[-1]` means all, also those that come later. [measured 3.138]
 - For a right with a selection, leaving `dataId` out when you give it does not mean "all". [documented]
 - **When you take it away it is the opposite:** `DELETE` without `dataId` removes the whole right from the role. What `delete` in
-  `bulk` does then is not known. Always send the list. [documented]
+  `bulk` does then is not known. For a right with a selection, always send
+  the list. [documented]
 - An unknown right answers `400`, a removed one `410`; nothing is changed then. [measured 3.138]
 - **A person, role or security level that does not exist is accepted without an error.** Read the result back.
   [measured 3.138]
 - For single changes there are `PUT` and `DELETE /permissions/{group_role,person}/{id}` with `{ authId, dataId }`. `PUT` adds,
   it does not replace. [measured 3.137]
-- All of these need the CSRF token in a session. [measured 3.138]
+- In a session `PUT` and `DELETE` need the CSRF token; send it with `bulk` too. [measured 3.136]
 
 Send at most about 100 changes at once; the limit of ChurchTools is not known. Before `replace`, read and show what is there:
 it may remove what the church set up for something else.
@@ -60,7 +61,7 @@ it may remove what the church set up for something else.
 - `POST /groups` with `name`, `groupTypeId` and `groupStatusId` creates one; ChurchTools adds the roles of the group type.
   [measured 3.136]
 - The names and IDs of group types differ between churches. Read them: `GET /group/grouptypes`. [measured 3.136]
-- `groupStatusId`: 1 active, 2 draft, 3 archived, 4 ended. [measured 3.136]
+- `groupStatusId`: 1 active, 2 draft, 3 archived, 4 ended on the instance that was measured. [measured 3.136]
 - **Whoever may create groups of a type does not see the new group by that.** Reading its roles then answers `403`, and a
   setup stops halfway. [measured 3.137]
 - "Administer persons" alone lets you change the rights of a role in a group you cannot see. [measured 3.137]
