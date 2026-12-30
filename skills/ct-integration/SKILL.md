@@ -22,7 +22,7 @@ source, `[assumed]` not checked.
 | Copy or react to data regularly | a job with a service account and a login token |
 | People log in to your program with ChurchTools | OAuth: [login with ChurchTools](references/oauth.md) |
 | An extension needs secrets, background work or rights per entry | extension plus server; the user is proven by OAuth |
-| A website shows calendars or groups | a server that fetches and caches; the browser of a visitor never calls ChurchTools with a token: every visitor could read it, and all share one limit of requests |
+| A website shows calendars or groups | a server that fetches and caches; the browser of a visitor never calls ChurchTools with a token, since every visitor could read it |
 | A screen without a person | [displays](references/displays.md) |
 | ChurchTools' own sync of persons or finance with another system | [sync adapter](references/sync-adapter.md), here ChurchTools calls you |
 
