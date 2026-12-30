@@ -13,7 +13,7 @@ const SKILL_FILE = 'skills/ct-demo/SKILL.md';
 const FACTS_FILE = 'skills/ct-demo/references/facts.md';
 const PLUGIN_FILE = '.claude-plugin/plugin.json';
 const MARKET_FILE = '.claude-plugin/marketplace.json';
-const market = (entry) => JSON.stringify({ plugins: [{ name: 'churchtools', version: '0.1.0', ...entry }] });
+const market = (entry) => JSON.stringify({ plugins: [{ name: 'churchtools', version: '0.1.0', source: './', ...entry }] });
 
 /** Runs `use` on a small valid plugin, changed by `files` (`null` removes a file). */
 function withPlugin(files, use) {
@@ -62,12 +62,19 @@ describe('the plugin as a whole', () => {
 });
 
 describe('nothing that runs on the computers of users', () => {
-    for (const file of ['hooks/hooks.json', 'hooks/other.mjs', '.mcp.json', '.lsp.json', 'bin/tool', 'monitors/monitors.json', 'settings.json']) {
+    for (const file of ['hooks/hooks.json', 'hooks/other.mjs', '.mcp.json', '.lsp.json', 'bin/tool', 'monitors/monitors.json', 'settings.json', 'commands/x.md', 'agents/x.md', 'Hooks/hooks.json', '.MCP.json']) {
         test(`no ${file}`, () => only({ [file]: '{}' }, /runs on the computers/));
     }
     test('no MCP server in plugin.json', () => only({ [PLUGIN_FILE]: '{"version":"0.1.0","mcpServers":{}}' }, /plugin\.json: .*key/));
+    test('no plugin from another place', () => {
+        only({ [MARKET_FILE]: market({ source: 'https://example.com/x' }) }, /marketplace\.json: .*source/);
+        only({ [MARKET_FILE]: market({ source: undefined }) }, /marketplace\.json: .*source/);
+    });
+    for (const content of ['{}', '{"plugins":[null]}', '{"plugins":{}}', 'null']) {
+        test(`no marketplace with ${content}`, () => only({ [MARKET_FILE]: content }, /marketplace\.json: .*exactly one plugin/));
+    }
     test('no second plugin in the marketplace', () => {
-        only({ [MARKET_FILE]: JSON.stringify({ plugins: [{ version: '0.1.0' }, { version: '0.1.0' }] }) }, /one plugin/);
+        only({ [MARKET_FILE]: JSON.stringify({ plugins: [{ version: '0.1.0' }, { version: '0.1.0' }] }) }, /exactly one plugin/);
     });
     for (const line of ['hooks: {}', '"hooks": {}', '{hooks: {}}', 'allowed-tools: Bash']) {
         test(`no "${line}" in the frontmatter`, () => only(skill(SKILL.replace('---\n\n', `${line}\n---\n\n`)), /SKILL\.md: frontmatter/));
@@ -97,17 +104,21 @@ test('SKILL.md has 20000 bytes at most', () => {
     const fill = (size) => SKILL + 'x'.repeat(size - Buffer.byteLength(SKILL));
     fine(skill(fill(20000)));
     only(skill(fill(20001)), /20000/);
+    only(skill(`${fill(19999)}ü`), /20000/);
 });
 
 describe('links', () => {
     test('a dead one is found in a skill', () => only(skill(`${SKILL}[x](references/gone.md)\n`), /SKILL\.md:9: dead link/));
     test('a dead one is found in any other Markdown file', () => only({ 'README.md': '[x](gone.md)\n' }, /README\.md:1: dead link/));
     test('anchors and web addresses are fine', () => {
-        fine(skill(`${SKILL}[a](references/facts.md#one) [b](#demo) [c](https://forum.church.tools/topic/1)\n`));
+        fine(skill(`${SKILL}[a](references/facts.md#one) [b](#demo) [c](https://forum.church.tools/topic/1) [d](mailto:a@example.com)\n`));
     });
     test('names with spaces work', () => fine({ ...skill(`${SKILL}[a](references/my%20facts.md)\n`), 'skills/ct-demo/references/my facts.md': FACTS }));
     test('a broken escape is a dead link, not a crash', () => only(doc('[x](50%zz.md)'), /dead link/));
-    test('links in code blocks do not count', () => fine(doc('```\n[x](gone.md)\n```')));
+    test('links in code blocks do not count', () => {
+        fine(doc('```\n[x](gone.md)\n```'));
+        fine(doc('1. Do\n\n   ```\n   [x](gone.md)\n   ```'));
+    });
     test('after a code block they count again', () => {
         only(doc('```\n[x](gone.md)\n```\n[x](gone.md)'), /a\.md:4: dead link/);
         only(doc('````\n```\n[x](gone.md)\n````\n[x](gone.md)'), /a\.md:5: dead link/);
@@ -116,6 +127,7 @@ describe('links', () => {
     test('a fence with a language ends no block', () => fine(doc('```\n```js\n[x](gone.md)\n```')));
     test('a title and angle brackets work', () => {
         fine({ ...doc('[x](b.md "Title") [y](<b.md>)'), 'docs/b.md': 'x\n' });
+        fine({ ...doc("[x](b.md 'Title')"), 'docs/b.md': 'x\n' });
         only(doc('[x](gone.md "Title")'), /dead link/);
         only(doc('[x](<gone.md>)'), /dead link/);
     });
@@ -143,7 +155,7 @@ describe('marks in reference files', () => {
     }
     test('it may stand on a later line of the fact', () => fine(facts('- A long fact\n  that goes on. [code]\n  - a detail')));
     test('other bullet signs would slip through, so they are refused', () => {
-        for (const text of ['* Fact.', '+ Fact.', ' - Fact.', 'A text.\n  - Fact.']) only(facts(`\n${text}`), /facts\.md:[78]: .*"- "/);
+        for (const text of ['* Fact.', '+ Fact.', ' - Fact.', '-\tFact.', '> - Fact.', 'A text.\n  - Fact.']) only(facts(`\n${text}`), /facts\.md:[78]: .*"- "/);
     });
     test('numbered lists are advice and need none', () => fine(facts('1. Do this.')));
     test('details of a numbered step are advice too', () => fine(facts('1. Do this.\n   - like so')));
@@ -171,13 +183,14 @@ describe('addresses of instances', () => {
     test('are found behind a public one', () => secret(doc('https://forum.church.tools https://my-church.church.tools'), 'docs/a.md:1', 'my-church'));
     test('are found in the name of a file', () => secret({ 'docs/my-church.church.tools.md': 'x\n' }, 'the name of a file', 'my-church'));
     test('public ones and placeholders are fine', () => {
-        fine(doc('example.church.tools forum.church.tools www.church.tools api.church.tools <instance>.church.tools *.church.tools'));
+        fine(doc('EXAMPLE.CHURCH.TOOLS example.church.tools forum.church.tools www.church.tools api.church.tools <instance>.church.tools *.church.tools'));
     });
 });
 
 describe('e-mail addresses', () => {
     test('are found', () => secret(doc('jane.doe@some-church.de'), 'docs/a.md:1', 'jane.doe'));
     test('are found in the name of a file', () => secret({ 'docs/jane.doe@some-church.de.md': '[x](gone.md)\n' }, 'the name of a file', 'jane.doe'));
+    test('are found in capitals', () => secret(doc('JANE.DOE@SOME-CHURCH.DE'), 'docs/a.md:1', 'jane.doe'));
     test('are found if they only begin like a harmless one', () => secret(doc('a@example.com.evil.de'), 'docs/a.md:1', 'evil'));
     test('of persons at ChurchTools are found', () => secret(doc('jane.doe@churchtools.de'), 'docs/a.md:1', 'jane.doe'));
     test('a package with its version is none', () => fine(doc('npm install -g @anthropic-ai/claude-code@2.1.358')));
@@ -221,7 +234,9 @@ describe('secrets', () => {
         secret(doc(`?login_token=${text}`), 'docs/a.md:1', text);
         fine(doc(`?login_token=${text.slice(1)}`));
     });
-    test('a private key is found', () => secret(doc(`-----BEGIN RSA PRIVATE ${'KEY'}-----`), 'docs/a.md:1', 'RSA'));
+    test('a private key is found', () => {
+        for (const type of ['', 'RSA ', 'OPENSSH ']) secret(doc(`-----BEGIN ${type}PRIVATE ${'KEY'}-----`), 'docs/a.md:1', '-----BEGIN');
+    });
     test('one in the name of a file is found', () => secret({ 'docs/ghp_abcDEF123456abcDEF123456.md': 'x\n' }, 'the name of a file', 'abcDEF'));
     for (const [name, length, text] of [
         ['a hex number', 40, (n) => 'a1b2'.repeat(20).slice(0, n)],
@@ -235,9 +250,18 @@ describe('secrets', () => {
             fine(doc(text(length - 1)));
         });
     }
+    test('hex numbers count in capitals and after an @ too', () => {
+        only(doc('A1B2'.repeat(10)), /secret/);
+        only(doc(`user@${'a1b2'.repeat(10)}`), /secret/);
+    });
+    test('a header token may hold other signs', () => only(doc(`Bearer ${'ab+/=-1234'}`), /secret/));
+    test('a word behind a header name is none', () => fine(doc('Login administrators, Bearer authentication')));
+    test('passwords with $ or without digits are not found, a person has to look', () => fine(doc('CT_PASSWORD=ab$cdef1234 password=onlyletters')));
     test('the commit an action is pinned to is none', () => fine(doc(`uses: actions/checkout@${'a1b2'.repeat(10)}`)));
     test('59 random characters are not enough', () => fine(doc(mixed.slice(1))));
-    test('long words without digits are fine', () => fine(doc('xY'.repeat(40))));
+    test('long words without digits are fine', () => {
+        for (const text of ['xY', 'x1', 'Y1z'.toUpperCase()]) fine(doc(text.repeat(40)));
+    });
     test('placeholders and code are fine', () => {
         fine(doc('Authorization: Login <token> `Login ${env.CT_LOGIN_TOKEN}` ?login_token=<token>&user_id=<id> login_token=... password: string VITE_PASSWORD`'));
     });

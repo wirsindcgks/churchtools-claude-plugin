@@ -9,8 +9,8 @@ const MAX_DESCRIPTION = 1024;
 const MARK = /\[(measured \d+\.\d+(\.\d+)?|documented|code|assumed)\]/;
 /** Folders git ignores or keeps for itself. */
 const SKIP = new Set(['.git', '.worktrees', '.superpowers', 'node_modules', 'evals/results']);
-/** What a plugin may hold that runs on the computers of its users. This one has none of it, see the design. */
-const RUNS = /^(hooks|bin|monitors)\/|^(\.mcp|\.lsp|settings)\.json$/;
+/** What a plugin may hold that runs or acts on the computers of its users. This one has none of it (agents: #5). */
+const RUNS = /^(hooks|bin|monitors|commands|agents)\/|^(\.mcp|\.lsp|settings)\.json$/i;
 const PLUGIN_KEYS = new Set(['name', 'description', 'version', 'author', 'homepage', 'repository', 'license', 'keywords', 'source']);
 const BINARY = /\.(png|jpe?g|gif|webp|ico)$/i;
 /** Holds made-up examples of everything the check looks for. Only these are fine there, a real secret is not. */
@@ -24,7 +24,7 @@ const PUBLIC_MAIL = /^(.+@example\.(com|org)|extensions@churchtools\.de|noreply@
 /** Texts that only a real secret has. A placeholder such as `<token>`, `...` or `${token}` does not match. */
 const SECRETS = [
     // Not the commit an action is pinned to: `uses: name@<commit>`.
-    /(?<!@)\b[0-9a-f]{40,}\b/i,
+    /(?<!uses: \S+@)\b[0-9a-f]{40,}\b/i,
     /\b(gh[pousr]_|github_pat_|sk[-_]|xox[abp]-)[\w-]{16,}/,
     /\beyJ[\w-]{6,}\.[\w-]+\.[\w-]+/,
     /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
@@ -99,7 +99,7 @@ function checkFacts(text, name) {
     return text.flatMap((line, at) => {
         // An indented bullet belongs to the fact or step above it. Any other bullet would slip through.
         const above = text.slice(0, at).findLast((other) => /^\S/.test(other)) ?? '';
-        if (/^ ?[*+] |^ - /.test(line) || (/^\s+[-*+] /.test(line) && !/^(-|\d+\.) /.test(above))) {
+        if (/^( ?[*+]| -|-(?=\t)|>\s*[-*+])\s/.test(line) || (/^\s+[-*+] /.test(line) && !/^(-|\d+\.) /.test(above))) {
             return [`${name}:${at + 1}: write a fact with "- " at the start of the line`];
         }
         if (!line.startsWith('- ')) return [];
@@ -136,9 +136,11 @@ function checkManifests(root) {
         }
     };
     const plugin = read('plugin.json');
-    const plugins = read('marketplace.json')?.plugins;
-    if (!plugin || !plugins) return problems;
-    if (plugins.length !== 1) return ['.claude-plugin/marketplace.json: more or less than one plugin'];
+    const market = read('marketplace.json');
+    if (problems.length) return problems;
+    const plugins = market?.plugins;
+    if (plugins?.length !== 1 || !plugins[0]) return ['.claude-plugin/marketplace.json: not exactly one plugin'];
+    if (plugins[0].source !== './') problems.push('.claude-plugin/marketplace.json: source is not this repo ("./")');
     for (const [file, entry] of [['plugin.json', plugin], ['marketplace.json', plugins[0]]]) {
         if (!Object.keys(entry).every((key) => PLUGIN_KEYS.has(key))) problems.push(`.claude-plugin/${file}: unknown key, hooks and servers are not allowed`);
     }
