@@ -13,7 +13,8 @@
 ## Global Constraints
 
 - No hooks; no rules on code style, git, tests or ways of working.
-- Every top-level bullet in a file with a `Marks:` line has a mark.
+- Every top-level bullet in a reference file with a `Marks:` line has a mark. `SKILL.md` mixes facts and advice; its marks
+  are checked by people.
 - `SKILL.md` at most 20,000 bytes; `description` starts with "Use when" and has at most 1024 characters.
 - No instance address, token or personal data.
 

@@ -57,7 +57,9 @@ newest measurement wins.
 
 ## Checks
 
-- `scripts/check.mjs`: frontmatter, sizes, links, marks, private data, no hooks, equal versions.
+- `scripts/check.mjs`: frontmatter, sizes, links, marks of the facts in reference files, private data, no hooks, equal
+  versions. It names places only and never repeats what it found, since the output of CI is public.
+- Sample code in the skills is type-checked and tried by hand when it changes.
 - `evals/`: realistic tasks, run with and without the plugin before a release.
 
 ## Left to the builder
