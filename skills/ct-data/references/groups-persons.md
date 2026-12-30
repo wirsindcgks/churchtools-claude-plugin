@@ -5,7 +5,7 @@ Marks: see the skill.
 ## Who sees a group
 
 - `GET /groups` lists only what the user may see, without a hint. `GET /groups/{id}/members` answers `403` for a hidden, a
-  deleted and an unknown group alike; `GET /groups/{id}` answers `404` for the last two. [measured 3.140]
+  deleted and an unknown group alike; `GET /groups/{id}` answers `404` for the last two. [measured 3.138]
 - **Being a member does not always make a group visible.** Whether it does depends on the rights of the role.
   [measured 3.138]
 - `visibility` is under `settings`, the status under `information.groupStatusId`. [measured 3.136]
@@ -52,7 +52,8 @@ Values of member fields arrive as text. The type is in `GET /groups/{id}/memberf
 - `GET /persons/{id}`: `404` with the message `Person [<id>] not found.` is deleted, `403` is hidden, `isArchived: true` is
   archived. Archived persons are only visible with the right "view archive". [measured 3.136]
 - **Before you delete own data because a person is gone**, ask for each one alone and accept only that `404`. Everything else,
-  a missing entry in a list too, may be a right that was changed. [measured 3.136]
+  a missing entry in a list too, may be a right that was changed. Give the account "view archive": the notes behind this plugin
+  disagree on what archived persons answer without it. [measured 3.136]
 - A person's fields are under the `key` that `GET /fields` lists, own fields of the church too. Accounts with few rights can
   read that list. [measured 3.138]
 - `select` fields hold IDs, and the names of options can be keys such as `sex.male`. [measured 3.138]
@@ -64,7 +65,7 @@ Values of member fields arrive as text. The type is in `GET /groups/{id}/memberf
   one of them sees all. Each church can change this. [measured 3.138]
 - Levels are set up by each church, and the number 1 may not exist. Read `GET /securitylevels` instead of writing a number
   into code. Changing the order changes the numbers. [measured 3.138]
-- `view alldata` opens the fields of all persons the account sees, `+see persons` in a group only those of its members. Prefer
+- `security level person` opens the fields of all persons the account sees, `+see persons` in a group only those of its members. Prefer
   the second for a program. [measured 3.138]
 
 Search with `GET /search?query=&domainTypes[]=person` also finds only visible persons. Wait until the user stops typing,

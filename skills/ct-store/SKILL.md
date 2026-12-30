@@ -42,7 +42,8 @@ source, `[assumed]` not checked.
 ## Design it like this
 
 1. **One category per audience**, not per data type: what administrators, editors, all users and devices may read or write
-   differs, and the category is the only border. Then split further so that each stays small.
+   differs, and the category is the only border. Then split further so that each stays small, and keep what you read in memory instead of asking again. Nothing personal belongs in a
+   category that many can read.
 2. **Put your own envelope around the data:** `{ key, schema, revision, data }`. `key` is your ID, `schema` the version of
    the format, `revision` counts the saves. Do not use `id`, `dataCategoryId`, `name` or `shorty` for own fields if a helper
    mixes the value with the metadata, as the boilerplate's `kv-store.ts` does. [code]

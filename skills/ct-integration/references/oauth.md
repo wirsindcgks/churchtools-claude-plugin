@@ -6,7 +6,7 @@ People log in to your program with their ChurchTools account, and it never sees 
 
 - Endpoints are `/oauth/authorize` and `/oauth/access_token`; the code flow with PKCE (S256) works. There is no OpenID
   Connect: no discovery document, no public key. [measured 3.136]
-- The access token lasts one hour and can be renewed; each renewal replaces the refresh token. [measured 3.136]
+- The access token lasts one hour and can be renewed; each renewal replaces the refresh token. [measured 3.139]
 - Only the scopes `DEFAULT` and `api` exist. Without `api` the token cannot call `/api`. [measured 3.136]
 - There is no public key, so nobody can check the token's signature. [measured 3.136]
 - Each user needs the right "login to external system" for this client; administrators seem to have it. [measured 3.136]
@@ -23,7 +23,7 @@ People log in to your program with their ChurchTools account, and it never sees 
 - With the scope `api` the program can do **everything** the user can, and the page that asks for consent says so. There is no
   smaller scope that can read groups. [measured 3.136]
 - A new password set by an administrator ends neither the access token nor the refresh token. Deleting the client ends both.
-  [measured 3.136]
+  [measured 3.139]
 - There is no way to renew silently in a hidden frame, ChurchTools forbids to be framed. A popup keeps its opener.
   [measured 3.136]
 
@@ -47,5 +47,16 @@ secret are right, `invalid_client` that the secret is wrong, `404` that the clie
 
 The page has the session of the user, but your server cannot see it. Do not send the login token or anything else from
 the page as a proof. Let the page open the OAuth login in a popup after a click, exchange the code **on the server**, and give the
-page a short-lived session of your own. The server allows only the address of that ChurchTools as origin, and checks rights
-itself with each request.
+page a short-lived session of your own.
+
+The way back from the popup to the page is where a session can be stolen: any website can open the same popup, and a user who is
+logged in to ChurchTools passes it without a click. So:
+
+1. The popup sends its message to the **one configured address** of that ChurchTools (`postMessage(message, origin)`), never to `'*'`
+   and never to an address from the request.
+2. The page accepts a message only if `event.origin` is your server and `event.source` is the popup it opened.
+3. Send a code that works once and for a few seconds, and let the page exchange it for the session. Keep the session in memory, not
+   in an address or in `localStorage`.
+4. Bind `state` to the browser that started the login, for example with a cookie of your server.
+5. The server allows only that ChurchTools as origin (CORS), and checks rights itself with each request. CORS alone does not
+   protect the message of the popup.

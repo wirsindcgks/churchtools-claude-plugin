@@ -5,12 +5,13 @@ Marks: see the skill.
 ## Resources and bookings
 
 - `GET /bookings` needs `resource_ids[]`, without it `400`. [measured 3.136]
-- `from` and `to` are both included, and series are split into single dates as for appointments. [measured 3.140]
+- `from` and `to` are both included, and series are split into single dates as for appointments. [measured 3.138]
+- ChurchTools announced that `to` will be excluded in future. Ask one day more and cut it off yourself. [documented]
 - `statusId`: 1 waits for approval, 2 confirmed, 3 rejected. Without a filter 1 **and** 2 arrive, so a plan of rooms
   shows bookings nobody approved. [documented]
-- One resource without the right makes the whole request `403`; `GET /resources` lists what is allowed. [measured 3.137]
+- One resource without the right makes the whole request `403`; `GET /resources` lists what is allowed. [measured 3.136]
 - Types (room, object, vehicle) are in `GET /resource/masterdata`. [measured 3.136]
-- A booking names its creator in `meta.createdPerson`. Do not show it on a public screen. [measured 3.136]
+- A booking holds the ID of its creator in `meta.createdPerson`. [measured 3.136]
 
 ## Files: two addresses
 
@@ -31,7 +32,7 @@ Marks: see the skill.
   [measured 3.140]
 - Videos have no `imageUrl`. They play in the page with range requests if the viewer may see the wiki category.
   [measured 3.137]
-- `blob:` addresses work for pictures, not for videos. [measured 3.137]
+- `blob:` addresses should work for pictures and not for videos, going by the security policy of the page. [assumed]
 - The logo is at `/logo` without a login, always 150x150. Follow the redirect and add `w` and `h` to its target.
   [measured 3.136]
 
@@ -41,7 +42,8 @@ There is no file storage for extensions. What works is a wiki category of its ow
 
 - `POST /files/wiki_{categoryId}/{pageGuid}` uploads to a page, as `FormData` with the field `files[]` and the CSRF token.
   [measured 3.136]
-- Creating the category wants `inMenu` and `fileAccessWithoutPermission` spelled out, or answers `400`. [measured 3.136]
+- Creating the category wants `inMenu` and `fileAccessWithoutPermission` spelled out, or answers `400`. Take `false` for the second: `true`
+  gives the files to people without the right on the category. [measured 3.136]
 - With `inMenu: false` it is not hidden from editors, but moves to a group "Ausgeblendet". [measured 3.136]
 - A page can be read by its title, but only changed by its `guid`. [measured 3.136]
 - The list of pages has no pagination, so `getAllPages` of the client fails on it. [measured 3.136]

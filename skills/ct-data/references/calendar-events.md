@@ -9,7 +9,7 @@ Marks: see the skill.
 - Every date of a series is an entry of its own: the same `base.id`, but its own `calculated.startDate`. Exceptions are left
   out, extra dates are in. Do not calculate repetitions yourself. [measured 3.136]
 - So `base.id` is no key for one date. Use it together with the start. [measured 3.136]
-- `from` and `to` are both included, and an appointment that began earlier and still runs is in it. [measured 3.140]
+- `from` and `to` are both included, and an appointment that began earlier and still runs is in it. [measured 3.138]
 - All-day: plain dates, `2026-10-16` to `2026-10-18` are three days. With a time: ISO with `Z`, also over several days.
   [measured 3.136]
 - A picture belongs to the series and is the same on every date. [measured 3.136]
@@ -45,11 +45,13 @@ Marks: see the skill.
 **The live agenda** (which item is running) has no REST endpoint. ChurchTools' own view asks the legacy function
 `loadAgendaLivePosition` every 2.5 seconds.
 
-- It is on no published list of functions to be removed, but it is legacy. [measured 3.139]
+- It is on no published list of functions to be removed, but it is legacy. [documented]
 - It needs a session, the CSRF token, `churchservice` `view` and `view agenda` for the calendar. Errors come as `403` or as
   `200` with `status: "fail"`. [measured 3.138]
 - `pos_id` counts from 1 through the items without headings; it is neither the ID nor the `position` of an item. `null`
-  means not started. [measured 3.138]
+  or `0` means not started. [measured 3.138]
+- It also counts items before the start and items that are hidden for this event (`startTimes[eventId]` is `null`). Whoever leaves
+  them out before counting shows the wrong item. [measured 3.140]
 - The time that runs is the server's `currentTime`, not the clock of the device. [measured 3.138]
 
 If you need it, keep it in one place, tell the user that it is legacy, and mind the limit of requests.

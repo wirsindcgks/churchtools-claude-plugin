@@ -16,9 +16,13 @@ Check everything at once and show one list of what is missing. Half a setup is w
 
 ## An order that survives interruptions
 
+Each step first looks whether an earlier run has done it, by the stored ID, and only does what is missing. So a second run
+continues and creates nothing twice.
+
 1. Check rights and requirements.
-2. Create the categories, or find those of an earlier run.
-3. Create or choose the groups. **Store each ID at once, before the next step.**
+2. Create the category for the setup itself. If one with its name is there already, or two are, show it with everybody who may
+   write to it, and go on only when an administrator confirms it: somebody else may have made it.
+3. Create the other categories, then create or choose the groups. **Store each ID at once, before the next step.**
 4. Look up the numbers of the rights, give them to the roles in one `bulk`, and read them back.
 5. Create the service user or OAuth client, if there is one.
 6. Test the result the way a user would meet it, with the rights of that role.
@@ -57,6 +61,9 @@ Then:
 1. A group of its own for these accounts, with the rights on a role in it, and no other memberships.
 2. Only what the program reads or writes, each calendar, group and category by itself, never "all".
 3. Look at the **effective** rights with the origins call, not only at those you gave. Warn if more is there.
-4. Two ways to stop it: a new password ends the login token, an archived group ends the rights.
+4. Two ways to stop it: a new password ends the login token, an archived group ends the rights it gave. Rights from the
+   status and the public user stay, and rights can go on for a while (see "How fast" in the skill). In an emergency do both.
 
-A program that writes for users has to check itself what each user may do, since ChurchTools only sees the service user.
+A program that writes for users has to check itself what each user may do, since ChurchTools only sees the service user. Do not ask
+`/permissions/global` with the service account for that: it answers with the rights of the service account. Ask with the user's own
+OAuth token, or keep a list of your own on the server.

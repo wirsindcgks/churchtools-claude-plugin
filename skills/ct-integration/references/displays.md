@@ -15,10 +15,13 @@ logs. So:
 ## How ChurchTools treats such an address
 
 - It redirects to the address without the token, so after 24 hours a reload shows the login page. Add the token
-  after `#` as well: that part survives the redirect and is not sent to a server. The page can then load itself again
-  with the full address. [measured 3.136]
+  after `#` as well: that part survives the redirect and is not sent to a server. The page can then put the full address
+  back and load itself again. [measured 3.136]
+- `location.replace()` to an address that is already there, with a `#` part, loads nothing. Use `location.reload()` in that case.
+  [measured 3.136]
 - If the browser is logged in already, there is no redirect and the token stays visible in the address. [measured 3.136]
-- The address with the token logs in again at every load, also after a restart. [measured 3.136]
+- Without a session the address with the token logs in, also after a restart. [measured 3.136]
+- Whether loading it during a valid session makes that session last longer is not known. [assumed]
 - When the session is over, the address without the token shows the login page with status `200`, not the extension.
   [measured 3.136]
 
@@ -28,7 +31,7 @@ logs. So:
 - **A browser has one session for the whole instance.** Somebody who logs in to ChurchTools on the same device replaces the
   account of the display, and the screen then shows what that person may see. [measured 3.136]
 - `Cache-Control: no-store` is on the page of an extension, so after a restart without a network the browser has nothing to show.
-  [measured 3.137]
+  [measured 3.136]
 - A service worker in the root of the ZIP can control the pages of the extension and answer without a network.
   [measured 3.137]
 - After an update of the extension the old files are gone. [measured 3.136]
@@ -36,12 +39,16 @@ logs. So:
 What follows for the program:
 
 1. Check `/whoami` with **each** round, not only at the start, and show nothing of an account that is not the expected one.
-2. Load the whole page again once a day at a quiet time, at a random minute, with the full address. That renews the session and
-   gets updates.
-3. Show the last good content when a request fails, and a small sign with the time of the last success. Never an empty
+2. Load the whole page again with the full address when `/whoami` says that the session is over, with a growing pause between
+   attempts, and once a day at a quiet time, at a random minute, to get updates.
+3. Never send `location.href` to a log or an error service, and load no scripts from elsewhere: the token is in it. Taking it out
+   of the address bar hides it from people at the screen, but then a reload by hand ends at the login page.
+4. Show the last good content when a request fails, and a small sign with the time of the last success. Never an empty
    screen, never a raw error. Hide content that is only right at a certain time once it is over.
-4. Use a browser profile that survives a restart. A private window forgets caches and service workers.
-5. Start with a random delay: after a power cut all screens ask at once.
-6. Do the sum for all screens together, see "Limits" in the skill `ct-api`.
-7. A public place shows it to everyone: filter internal appointments and names in the program, see the skill `ct-data`. The
+   Stored content belongs to one account: keep it under the person's ID and delete it when another one is logged in. A service
+   worker should store only the files of the app, not answers of the API.
+5. Use a browser profile that survives a restart. A private window forgets caches and service workers.
+6. Start with a random delay: after a power cut all screens ask at once.
+7. Do the sum for all screens together, see "Limits" in the skill `ct-api`.
+8. A public place shows it to everyone: filter internal appointments and names in the program, see the skill `ct-data`. The
    rights of the account are not a filter.

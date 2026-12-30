@@ -25,7 +25,8 @@ All below `/api`. There is no description of them in the API documentation of an
   although older type files list both. [measured 3.137]
 - The list of categories leaves out those the user may not see. A missing category can mean a missing right, so do not
   create it a second time on that ground. [measured 3.136]
-- Creating many values one after the other takes about a quarter of a second each. [measured 3.136]
+- Creating many values one after the other takes about 0.13 seconds each, and twice that with pauses for the limit of requests.
+  [measured 3.138]
 - A change is there for the next read of another client, without a delay. [measured 3.138]
 
 ## A save that notices conflicts

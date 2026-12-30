@@ -69,7 +69,8 @@ The limit is 600 requests per minute for the whole address, and after `429` a pa
 
 - JavaScript: `@churchtools/churchtools-client`; its traps are in the skill `ct-api`. `ct-utils` adds typed errors and waiting,
   also in Node.
-- PHP: `churchtools/php-client` sets the header and the address, but does not handle `429`. [code] In Guzzle the base address
+- PHP: there is no official package on Packagist. `SimpleClient` in `github.com/lub90/ct-php-client` sets the header and the
+  address, but does not handle `429`. [code] In Guzzle the base address
   has to end with a slash and paths must not begin with one, or `/api` gets lost. [measured 3.136]
 
 Ask the user before a program writes to any instance, and try it on a test instance first.
