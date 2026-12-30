@@ -21,30 +21,38 @@ source, `[assumed]` not checked.
   [measured 3.137]
 - What the status gives, no group takes away. Even a new person with the lowest status can have some rights. [measured 3.136]
 - Rights of a group work while its status is "active" or "ended", not as a draft and not when archived. Archiving a group is
-  a quick way to switch all its rights off. [documented]
+  a way to switch all its rights off, with the delay described below. [documented]
 - **Global rights and rights inside a group are two systems.** The latter have names with a `+` (`+see persons`) and count only
-  for that group. They cannot be given to a person directly. [measured 3.138]
+  for that group. They cannot be given to a person directly. Subgroups inherit them if the right is given that way and the parent group has
+  inheritance switched on. [measured 3.138]
 - Give rights to a role **in one group**. The same role in the group type covers all groups of that type, and
   ChurchTools itself advises against rights on single persons. [documented]
 - **Being an administrator is not enough.** Normal administrators have no rights on an extension until someone gives
-  them. The super admin has nearly all, but not the calendars. [measured 3.137]
+  them. The super admin has nearly all, but not the calendars and, in one measurement, not `view group`. [measured 3.137]
 
 ## Check rights in code
 
 `GET /api/permissions/global` is the truth for the logged-in user: one object per module, and for an extension one with its key.
 
 ```ts
-/** A right is `true`/`false`, or a list of the IDs it covers (calendars, categories, groups ...). */
+/** A right is `true`/`false`, or a list of the IDs it covers (calendars, categories, groups ...). Security levels are the
+ *  exception: a level includes the lower ones, so compare with the highest in the list. */
 type Rights = Record<string, Record<string, boolean | (number | string)[]> | undefined>;
 
-export function may(rights: Rights, module: string, right: string, id?: number): boolean {
+/** Has the right, or has it for at least one ID. */
+export function may(rights: Rights, module: string, right: string): boolean {
     const value = rights[module]?.[right];
-    if (Array.isArray(value)) return id === undefined ? value.length > 0 : value.map(Number).includes(id);
-    return value === true;
+    return Array.isArray(value) ? value.length > 0 : value === true;
 }
 
-// may(rights, 'churchcal', 'view category', calendarId)
-// may(rights, 'myextension', 'edit custom data', categoryId)
+/** Has the right for this ID. A function of its own, so that a missing ID is never taken for "any". */
+export function mayFor(rights: Rights, module: string, right: string, id: number): boolean {
+    const value = rights[module]?.[right];
+    return Array.isArray(value) && value.map(Number).includes(id);
+}
+
+// may(rights, 'myextension', 'view')
+// mayFor(rights, 'churchcal', 'view category', calendarId)
 ```
 
 - Check all needed rights at the start and **name the missing one**, in the words of the rights administration. A list that
@@ -56,8 +64,11 @@ export function may(rights: Rights, module: string, right: string, id?: number):
 
 - A right that is given works at once, also in a running session. [measured 3.137]
 - **A right that is taken away can keep working for up to 45 minutes.** [measured 3.137] On 3.138 one taken from a group role
-  ended at once; that was tried with a calendar right only. [measured 3.138] Plan for the delay: to lock somebody out now, also
-  end their login.
+  ended at once; that was tried with a calendar right only. [measured 3.138]
+- `DELETE /permissions/...` does not clear the cache of rights, `POST /permissions/bulk` does. [documented]
+
+So take rights away through `bulk`, and still plan for the delay. A new password ends the login token of an account; whether it
+ends open sessions is not known, and OAuth tokens stay valid.
 
 ## Which right for what
 
@@ -69,12 +80,15 @@ Names are the keys in the API. The module is the first part.
 | events of a calendar, with the names of assigned people | `churchservice`: `view events` [measured 3.136] |
 | services of a closed service group | `churchservice`: `view servicegroup` [measured 3.138] |
 | songs and their files | `churchservice`: `view songcategory` [measured 3.138] |
-| bookings of a resource | `churchresource`: `view resource` [measured 3.137] |
+| bookings of a resource | `churchresource`: `view resource` [measured 3.136] |
 | a group with names and pictures of its members | `churchgroup`: `view group` [measured 3.138] |
-| e-mail, phone and other fields of those persons | also `churchdb`: `view alldata` up to a security level [measured 3.138] |
+| e-mail, phone and other fields of those persons | also `churchdb`: `security level person` up to that level [measured 3.138] |
 | files of a wiki category | `churchwiki`: `view category` [measured 3.137] |
 | the values of an extension's category | the extension: `view custom data`; to find the category by name also `view custom category` [measured 3.136] |
 
+- **`view alldata` in `churchdb` is something else:** it shows all persons of a department. [documented]
+- For the agenda of an event, `view events` was enough on 3.138. [measured 3.138] A program that needs it should also ask for `view
+  agenda`: later notes name both. [assumed]
 - The right `view` of a module ("Kalender sehen") rules what the interface shows. For reading through the API it is not needed
   for calendars, events and the wiki; the live agenda needs it. [measured 3.138]
 - For an extension it is needed: without `view` the page does not open. [measured 3.140]
