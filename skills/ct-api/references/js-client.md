@@ -4,12 +4,12 @@ Marks: see the skill. `[code]` is version 1.7.4.
 
 - Paths start with a slash and have no `/api`: `client.get('/persons')`. The client adds `/api` itself. [code]
 - `get`, `post`, `put`, `patch` and `deleteApi` return the content of `data`. For `meta` ask for the raw answer.
-  `getAllPages(uri, params)` reads all pages. [code]
+  `getAllPages(uri, params)` reads all pages, but fails for an answer without `meta.pagination`. [code]
 - `setNeedsAuthentication(true)` sends `X-OnlyAuthenticated`, so anonymous requests fail. With a login token it does so by
   itself; **in the browser, without a token, it does not**. [code]
 - A request ends after 15 seconds (`setRequestTimeout`). [code]
-- `setRateLimitInterceptor` repeats a `429` after 30 seconds. ChurchTools asks for 60, so pass `60000` or handle it
-  yourself. [code]
+- `setRateLimitInterceptor` repeats a `429` after 30 seconds. ChurchTools asks for 60: call
+  `client.setRateLimitTimeout(60_000)` first, then `client.setRateLimitInterceptor()`. [code]
 - With a login token it logs in again after a `401` and repeats the request. A `401` for a missing right is then
   repeated for nothing. [code]
 - Its errors are axios errors: they hold the request with token and body. Take out status and `message` before logging.

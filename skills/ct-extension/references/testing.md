@@ -4,11 +4,20 @@ No platform facts: this file shows setups. Pick what helps; the project's own ru
 
 ## Dev server with a proxy
 
-The login token stays in the dev server. Variables have no `VITE_` prefix, so they cannot reach the page.
+The login token stays in the dev server. Variables have no `VITE_` prefix, so they cannot reach the page. Any website open in
+the same browser can call `localhost`, so the proxy forwards only what comes from the app's own page.
 
 ```ts
 // vite.config.ts
+import type { IncomingHttpHeaders } from 'node:http';
 import { defineConfig, loadEnv } from 'vite';
+
+/** Whether a request comes from the dev server's own page on this computer. */
+function isOwnPage({ host = '', origin, 'sec-fetch-site': site }: IncomingHttpHeaders): boolean {
+    if (!/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host)) return false;
+    if (site !== undefined && site !== 'same-origin') return false;
+    return origin === undefined || origin === `http://${host}` || origin === `https://${host}`;
+}
 
 export default defineConfig(({ command, mode }) => {
     // Only `npm run dev` reads .env.local: CT_BASE_URL and CT_LOGIN_TOKEN, never committed.
@@ -22,10 +31,16 @@ export default defineConfig(({ command, mode }) => {
                       '/api': {
                           target: env.CT_BASE_URL,
                           changeOrigin: true,
-                          headers: { Authorization: `Login ${env.CT_LOGIN_TOKEN}` },
-                          // Any website open in this browser can call localhost: let only our own page through.
-                          bypass: ({ headers }) =>
-                              (headers['sec-fetch-site'] ?? 'same-origin') === 'same-origin' ? undefined : false,
+                          // `false` answers 404 and forwards nothing.
+                          bypass: ({ headers }) => (isOwnPage(headers) ? undefined : false),
+                          configure: (proxy) => {
+                              proxy.on('proxyReq', (request) => {
+                                  // The token is the only login. With a cookie ChurchTools would ask for a CSRF token.
+                                  request.removeHeader('cookie');
+                                  request.removeHeader('origin');
+                                  request.setHeader('Authorization', `Login ${env.CT_LOGIN_TOKEN}`);
+                              });
+                          },
                       },
                   }
                 : undefined,

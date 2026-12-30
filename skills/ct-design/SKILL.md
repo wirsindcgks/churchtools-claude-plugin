@@ -84,7 +84,7 @@ Dark mode is a setting of each user, and ChurchTools puts the class `dark` on an
   [measured 3.136]
 - No CSS reset for the whole page.
 - Fonts: `--font-sans` is Lato with the weights 300, 400 and 700 only; 500 shows as 400, 600 as 700. Fonts from other
-  servers are blocked. [measured 3.136]
+  servers are blocked. [measured 3.137]
 - Icons: inline SVG, e.g. from `@mdi/js`. The icons of ChurchTools itself need a paid licence. [measured 3.136]
 
 ## Place on the page
@@ -124,7 +124,7 @@ give it. Never show an empty page or a bare error number.
 
 ## Wording
 
-ChurchTools speaks German with an informal "du"; many instances also run in English. If the project has a rule on language or
+ChurchTools speaks German with an informal "du", and can be switched to other languages. If the project has a rule on language or
 translations, follow it. For German texts:
 
 - Short and calm, with "du" and „these quotes“. Say what happened and what to do next.

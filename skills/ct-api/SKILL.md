@@ -23,7 +23,7 @@ before you rely on an old fact for something critical.
 | `200` from `/whoami` with `id: -1` | anonymous: the login failed [measured 3.136] |
 | `401`, text "Die Session ist abgelaufen" | not logged in, **or a missing right on an extension's data**: read `message`, which names the right; `translatedMessage` misleads [measured 3.137] |
 | `403` | a missing right, or one single forbidden ID in the request (one forbidden calendar fails the whole request) [measured 3.137] |
-| `400 validation.integer` from `/custommodules/{key}` | extension not found or not visible, or its key has a hyphen [measured 3.140] |
+| `400 validation.integer` from `/custommodules/{key}` | extension not found or not visible, or its key has a hyphen [measured 3.140]; for hidden ones also `401` [measured 3.137] |
 | `404` | gone, or hidden from you, or no such route [measured 3.136] |
 | `429` | over the limit of the whole IP address, not of this program [documented] |
 
@@ -58,8 +58,8 @@ if (me.id !== expectedPersonId) throw new Error('Logged in as somebody else');
 - **600 requests per minute and IP address**, and ChurchTools reserves the right to lower it. Everyone behind the same
   router shares it: all displays, the phones in the church Wi-Fi, the office. A server that calls for all users
   counts as one address. [documented]
-- After `429` wait **at least 60 seconds**. [documented] There are no `X-RateLimit-*` headers, and often no
-  `Retry-After`; use a longer one if it is there. [measured 3.136]
+- After `429` wait **at least 60 seconds**. [documented] Do not wait for a header to tell you: normal answers
+  carry no `X-RateLimit-*`. [measured 3.136] If a `Retry-After` is there and longer, use it.
 - Add a random part to every wait and to the first request after a start. After a power cut all devices start at once.
 - Do the sum before you choose an interval: devices x requests per round x rounds per minute, and stay far below 600.
   Example: 20 displays every 2 seconds are 600 per minute, the whole limit. Every 20 to 30 seconds is fine.
@@ -69,16 +69,19 @@ if (me.id !== expectedPersonId) throw new Error('Logged in as somebody else');
 ## Shape of answers
 
 - The payload is in `data`; long lists come in pages with `meta.pagination.lastPage`. Ask with `page` and `limit`, and read
-  all pages. `GET /config` has no `data` wrapper. [measured 3.136]
+  all pages. `GET /config` has no `data` wrapper, and a `DELETE` answers `204` without a body. [measured 3.136]
 - Lists in a query are `ids[]=1&ids[]=2`. [measured 3.136]
+- The last day is treated differently: `GET /events?from=&to=` leaves out the day of `to`, `/calendars/appointments` and
+  `/bookings` include it. [measured 3.140]
 - IDs can start at 0 (statuses, campuses), so do not test an ID for truth. [measured 3.136]
 - Some IDs come as text, e.g. `group.domainIdentifier`. [measured 3.136]
 - An instance has its own API description, **cut to what the logged-in user may do**. `/custommodules` is missing in it
-  even for admins, although it works. [measured 3.138]
+  even for admins, although it works. [measured 3.140]
 
 ## Do not use the legacy API
 
-`/?q=<module>/ajax` and `index.php?q=...` are being switched off step by step. [assumed] Use `/api/...`. If only the old way
+`/?q=<module>/ajax` and `index.php?q=...` are being switched off step by step; ChurchTools publishes the dates.
+[documented] Use `/api/...`. If only the old way
 exists for something, say so to the user and keep the call in one place.
 
 ## Never put in code, logs or requests to others

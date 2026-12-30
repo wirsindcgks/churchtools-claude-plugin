@@ -11,6 +11,9 @@ come in as props, so it works with any translation setup.
 npm install github:lub90/ct-extension-utils#v0.1.0
 ```
 
+It runs in the page with the session of the user, like every dependency. A tag can be moved, so commit the lockfile, which
+holds the exact commit.
+
 ```ts
 import 'ct-extension-utils/theme.css';
 // vite.config.ts: without this, useConfirm() never reaches its dialog on the dev server

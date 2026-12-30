@@ -24,6 +24,10 @@ source, `[assumed]` not checked.
   categories, rights per category, no versions. Read [store and rights](references/store-and-rights.md) before you design
   data or roles.
 
+- **Expect the platform to change.** ChurchTools has announced a new base for extensions with its own storage, rights and
+  store, without a date. Today's extensions get security fixes only and will have to be adapted at some point. [documented]
+  Keep every call to the store and the rights behind one interface. Ask ChurchTools for the state before a large project.
+
 ## Build
 
 - `base: '/ccm/<key>/'` in Vite. Relative addresses do not work: the page has a `<base>` that points to the root of the
@@ -32,10 +36,10 @@ source, `[assumed]` not checked.
   for files that no longer exist. [measured 3.136]
 - **No inline scripts** in `index.html`; the security policy of ChurchTools blocks them. Also switch off Vite's preload
   polyfill (`build.modulePreload.polyfill: false`), a single file does not need it. [measured 3.136]
-- **Everything named `VITE_...` ends up readable in the bundle**, also in
+- **Everything named `VITE_...` ends up readable in the bundle**, if the code uses it, also in
   `window.settings?.base_url ?? import.meta.env.VITE_BASE_URL`, where the second part never runs in production. Keep the
   instance address and logins in variables without the prefix, used only by the dev server's proxy. [code]
-- Styles from `index.html`'s `<head>` are dropped; text in its `<body>` arrives. A line there such as "This extension was
+- An inline `<style>` in the `<head>` of `index.html` is dropped; linked style sheets and text in the `<body>` arrive. A line there such as "This extension was
   not loaded. Is its key <key>?" turns a white page into a message. [measured 3.140]
 - **ZIP:** the folder `dist/` is at the top level, with its content below. Leave out source maps. [measured 3.136]
 - After the build look into `dist/`: one script, no `<script>` without `src`, no `*.church.tools`, no login name or token, no
@@ -46,6 +50,9 @@ the login of its dev mode is unsafe as it stands.
 
 ## Install, update, delete
 
+- **Two conditions first:** extensions are enabled on the instance (`feature_custommodule` is `"1"` in `GET /api/config`;
+  otherwise ask ChurchTools), and the person has the right "administer custom modules". Other administrator rights are not
+  enough. [measured 3.136]
 - Install under System settings > Extensions (`/custom/modules/overview`): name, key, description, menu entry, ZIP. A
   key that differs from the build installs without an error and gives a **white page with `404` for `/ccm/<other
   key>/assets/...`**. [measured 3.137]
