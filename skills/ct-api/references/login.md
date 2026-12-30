@@ -8,8 +8,8 @@ Marks: see the skill. Versions are ChurchTools versions.
 |---|---|
 | An extension inside ChurchTools | none: it runs in the user's session, `/whoami` tells who it is |
 | A script or server of the church | header `Authorization: Login <token>` of an own account, no cookies |
-| A server that acts for users | OAuth with ChurchTools as the login server; never collect passwords or login tokens |
-| A display without a person | own account with very few rights, see "Displays" below |
+| A server that acts for users | OAuth with ChurchTools as the login server, see the skill `ct-integration`; never collect passwords or login tokens |
+| A display without a person | own account with very few rights, see the skill `ct-integration` |
 
 ## Login token
 
@@ -19,23 +19,6 @@ Marks: see the skill. Versions are ChurchTools versions.
 - `POST /api/login/token` with name and password returns a token; a logged-in person reads their own with
   `GET /api/persons/{id}/logintoken`. Nobody else can, not even an admin. [measured 3.136]
 - A changed password ends the old token at once. [measured 3.136]
-
-## Displays
-
-A page opened with `?login_token=<token>&user_id=<id>` logs the browser in. It is the only way for a display without a
-person, and a weak one: the token is a permanent password and ends up in the browser's settings and history and in server
-logs. So:
-
-1. Use an account for displays only, that can read what is shown and nothing else: no persons, no writing.
-2. Whoever can reach the device or its settings has the token. If it leaks, change the password of the account.
-3. Never use this for a person's own account, and never put such an address in a chat, an e-mail or a repository.
-
-How ChurchTools treats such an address:
-
-- It redirects to the address without the token, so after 24 hours a reload shows the login page. Add the token
-  after `#` as well: that part survives the redirect and is not sent to a server. The page can then load itself again
-  with the full address. [measured 3.136]
-- If the browser is logged in already, there is no redirect and the token stays visible in the address. [measured 3.136]
 
 ## Sessions
 
@@ -55,24 +38,3 @@ How ChurchTools treats such an address:
   token with every write that uses a session cookie.
 - The JavaScript client fetches and sends it by itself for `FormData` and legacy calls. [code]
 - It does not belong on `POST /login`. [code]
-
-## OAuth with ChurchTools as the login server
-
-- Endpoints are `/oauth/authorize` and `/oauth/access_token`; the code flow with PKCE (S256) works. There is no OpenID
-  Connect: no discovery document, no public key. [measured 3.136]
-- The access token lasts one hour and can be renewed; each renewal replaces the refresh token. [measured 3.136]
-- Only the scopes `DEFAULT` and `api` exist. Without `api` the token cannot call `/api`. [measured 3.136]
-- There is no public key, so nobody can check the token's signature. [measured 3.136]
-- Each user needs the right "login to external system" for this client; administrators seem to have it. [measured 3.136]
-- The client secret is shown once and belongs on the server, never in an extension. Names of clients are unique.
-  [measured 3.136]
-- An existing session is enough for ChurchTools: OAuth cannot make a user type their password again. [measured 3.136]
-
-What your server has to do, since the token proves nothing by itself:
-
-1. Create a random `state` per login, bind it to the browser's session and compare it on the way back. Use PKCE.
-2. Take the token only from its own exchange of the code. **Never accept an access token that a browser or app sends**: it
-   may have been issued to another program, and would log in its owner.
-3. Ask `/api/whoami` with `Authorization: Bearer <token>` **and `X-OnlyAuthenticated: 1`**, and accept only a positive person
-   ID. Without the header an invalid token answers `200` as an anonymous person.
-4. Keep the tokens on the server and give the browser a session of your own.
