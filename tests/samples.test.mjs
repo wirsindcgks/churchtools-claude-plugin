@@ -33,12 +33,12 @@ describe('save', () => {
     }
 
     test('creates the first entry', async () => {
-        const target = category(entry({ key: 'other' }));
+        const target = category(entry({ key: 'ab' }));
         assert.equal(await save(target, 'a', 'new', 0), 1);
         assert.deepEqual(target.written, [['create', { key: 'a', schema: 1, revision: 1, data: 'new' }]]);
     });
     test('changes the entry with this key', async () => {
-        const target = category(entry({ key: 'other' }), entry());
+        const target = category(entry({ key: 'ab' }), entry());
         assert.equal(await save(target, 'a', 'new', 1), 2);
         assert.deepEqual(target.written, [[2, { key: 'a', schema: 1, revision: 2, data: 'new' }]]);
     });
@@ -47,12 +47,20 @@ describe('save', () => {
     test('refuses when somebody deleted it since', () => refused([], 'new', 1, /meantime/));
     test('refuses a doubled key', () => refused([entry(), entry()], 'new', 1, /2 times/));
     test('refuses a newer format', () => refused([entry({ schema: 2 })], 'new', 1, /newer/));
-    for (const value of ['{', 'null', '[]', '{"key":"a"}', entry({ revision: '1' }), entry({ schema: null })]) {
+    for (const value of ['{', 'null', '[]', '{"key":"a"}', '{"schema":1,"revision":1}', entry({ revision: '1' }), entry({ schema: null })]) {
         test(`refuses beside a value it cannot read: ${value}`, () => refused([value], 'new', 0, /cannot be read/));
     }
+    test('an unreadable value does not block an entry that is there', async () => {
+        assert.equal(await save(category('{', entry()), 'a', 'new', 1), 2);
+    });
+    test('a write that ChurchTools refuses is an error', async () => {
+        const fail = async () => { throw new Error('403'); };
+        await assert.rejects(save({ ...category(), create: fail }, 'a', 'new', 0), /403/);
+        await assert.rejects(save({ ...category(entry()), update: fail }, 'a', 'new', 1), /403/);
+    });
     test('takes 10000 characters and no more', async () => {
         const frame = entry({ data: '' }).length;
-        await save(category(), 'a', 'ü'.repeat(10_000 - frame), 0);
+        await save(category(), 'a', '🎵'.repeat(10_000 - frame), 0);
         await refused([], 'x'.repeat(10_001 - frame), 0, /Too long/);
     });
 });
