@@ -1,0 +1,12 @@
+{
+  "name": "churchtools",
+  "description": "Knowledge for building ChurchTools extensions and integrations: how the API behaves, how extensions work, and how to design them in the ChurchTools look and feel. No rules on code style, git or ways of working.",
+  "version": "0.1.0",
+  "author": {
+    "name": "wirsindcgks"
+  },
+  "homepage": "https://github.com/wirsindcgks/churchtools-claude-plugin",
+  "repository": "https://github.com/wirsindcgks/churchtools-claude-plugin",
+  "license": "MIT",
+  "keywords": ["churchtools", "church", "extension", "api", "design"]
+}

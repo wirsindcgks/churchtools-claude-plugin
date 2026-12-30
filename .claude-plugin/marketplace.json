@@ -1,0 +1,18 @@
+{
+  "name": "churchtools-claude-plugin",
+  "description": "Claude Code plugin for people who build ChurchTools extensions and integrations",
+  "owner": {
+    "name": "wirsindcgks"
+  },
+  "plugins": [
+    {
+      "name": "churchtools",
+      "description": "Knowledge for building ChurchTools extensions and integrations: API behaviour, extension development and design.",
+      "version": "0.1.0",
+      "source": "./",
+      "author": {
+        "name": "wirsindcgks"
+      }
+    }
+  ]
+}
