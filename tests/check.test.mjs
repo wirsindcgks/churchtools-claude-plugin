@@ -66,7 +66,7 @@ describe('the plugin as a whole', () => {
 });
 
 describe('nothing that runs on the computers of users', () => {
-    for (const file of ['hooks/hooks.json', 'hooks/other.mjs', '.mcp.json', '.lsp.json', 'bin/tool', 'monitors/monitors.json', 'settings.json', 'commands/x.md', 'agents/x.md', 'Hooks/hooks.json', '.MCP.json',
+    for (const file of ['hooks/hooks.json', 'hooks/other.mjs', '.mcp.json', '.lsp.json', 'bin/tool', 'monitors/monitors.json', 'settings.json', 'commands/x.md', 'agents/deep/x.md', 'agents/x.mjs', 'Hooks/hooks.json', '.MCP.json',
         'workflows/x.js', 'output-styles/x.md', 'themes/x.json', '.claude/settings.json', 'something-new/x.txt']) {
         test(`no ${file}`, () => only({ [file]: '{}' }, /not a known place/));
     }
@@ -105,6 +105,29 @@ describe('nothing that runs on the computers of users', () => {
     test('in the frontmatter of a skill', () => only(skill(SKILL.replace('---\n\n', 'hooks:\n  Stop: []\n---\n\n')), /frontmatter/));
 });
 
+describe('agents', () => {
+    const agent = (head, name = 'ct-helper') => ({ [`agents/${name}.md`]: `---\n${head}\n---\n\nYou help.\n` });
+    const HEAD = 'name: ct-helper\ndescription: Use when testing.\ntools: Read, Grep, Glob, Skill, WebSearch, WebFetch';
+    test('one that only reads is fine', () => fine(agent(HEAD)));
+    test('the name is the one of the file', () => only(agent(HEAD, 'other'), /agents\/other\.md: name/));
+    test('the description starts with its trigger', () => only(agent(HEAD.replace('Use when', 'Helps')), /Use when/));
+    for (const tool of ['Bash', 'Write', 'Edit', 'mcp__x__y', '*', 'Bash(git:*)', 'read']) {
+        test(`it may not have ${tool}`, () => only(agent(`${HEAD}, ${tool}`), /ct-helper\.md: tools/));
+    }
+    test('without a list it would have all tools', () => only(agent(HEAD.replace(/\ntools.*/, '')), /ct-helper\.md: tools/));
+    test('an empty list is none', () => only(agent(HEAD.replace(/tools.*/, 'tools: ')), /ct-helper\.md: tools/));
+    test('a second list does not slip through', () => only(agent(`${HEAD}\ntools: Bash`), /frontmatter/));
+    for (const line of ['permissionMode: bypassPermissions', 'hooks: {}', 'mcpServers: x', 'model: opus']) {
+        test(`no "${line}"`, () => only(agent(`${HEAD}\n${line}`), /ct-helper\.md: frontmatter/));
+    }
+    test('no command in it', () => {
+        const files = agent(HEAD);
+        files['agents/ct-helper.md'] += 'Now: !`date`\n';
+        only(files, /ct-helper\.md:8: .*command/);
+    });
+    test('a skill may not have tools', () => only(skill(SKILL.replace('---\n\n', 'tools: Read\n---\n\n')), /SKILL\.md: frontmatter/));
+});
+
 describe('frontmatter', () => {
     test('the name is the one of the folder', () => only(skill(SKILL.replace('name: ct-demo', 'name: other')), /name/));
     test('the description starts with its trigger', () => only(skill(SKILL.replace('Use when', 'Explains')), /Use when/));
@@ -112,6 +135,7 @@ describe('frontmatter', () => {
         fine(skill(SKILL.replace('testing.', 'x'.repeat(1015))));
         only(skill(SKILL.replace('testing.', 'x'.repeat(1016))), /1024/);
     });
+    test('no field may be there twice', () => only(skill(SKILL.replace('---\n\n', 'name: ct-demo\n---\n\n')), /frontmatter/));
     test('it has to be there', () => only(skill('See [facts](references/facts.md).\n'), /no frontmatter/));
     test('it has to end', () => only(skill(SKILL.replace('---\n\n', '\n')), /no frontmatter/));
 });
@@ -205,7 +229,7 @@ describe('addresses of instances', () => {
     test('are found behind a public one', () => secret(doc('https://forum.church.tools https://my-church.church.tools'), 'docs/a.md:1', 'my-church'));
     test('are found in the name of a file', () => secret({ 'docs/my-church.church.tools.md': 'x\n' }, 'the name of a file', 'my-church'));
     test('public ones and placeholders are fine', () => {
-        fine(doc('EXAMPLE.CHURCH.TOOLS example.church.tools forum.church.tools www.church.tools api.church.tools <instance>.church.tools *.church.tools'));
+        fine(doc('EXAMPLE.CHURCH.TOOLS example.church.tools forum.church.tools blog.church.tools www.church.tools api.church.tools <instance>.church.tools *.church.tools'));
     });
 });
 

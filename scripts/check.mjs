@@ -17,8 +17,11 @@ const PLACES = [
     /^\.claude-plugin\/(plugin|marketplace)\.json$/,
     /^(\.github|assets|docs|evals|scripts|tests)\//,
     /^(\.gitattributes|\.gitignore|CLAUDE\.md|LICENSE|README\.md|SECURITY\.md)$/,
+    /^agents\/[^/]+\.md$/,
     /^skills\/[^/]+\/(SKILL\.md|references\/[^/]+)$/,
 ];
+/** What an agent may use: it reads and answers, and changes nothing. */
+const AGENT_TOOLS = new Set(['Read', 'Grep', 'Glob', 'Skill', 'WebSearch', 'WebFetch']);
 const MARKET_KEYS = new Set(['name', 'description', 'owner', 'plugins']);
 const PLUGIN_KEYS = new Set(['name', 'description', 'version', 'author', 'homepage', 'repository', 'license', 'keywords', 'source']);
 const BINARY = /\.(png|jpe?g|gif|webp|ico)$/i;
@@ -27,7 +30,7 @@ const OWN_TESTS = 'tests/check.test.mjs';
 const SAMPLES = /my-church|jane\.doe@[\w-]+|a@example\.com\.evil|(abcDEF123456)+/gi;
 
 const HOST = /[a-z0-9][a-z0-9-]*\.church\.tools/gi;
-const PUBLIC_HOSTS = new Set(['example', 'forum', 'www', 'api'].map((name) => `${name}.church.tools`));
+const PUBLIC_HOSTS = new Set(['example', 'forum', 'blog', 'www', 'api'].map((name) => `${name}.church.tools`));
 const MAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}/gi;
 const PUBLIC_MAIL = /^(.+@example\.(com|org)|extensions@churchtools\.de|noreply@anthropic\.com)$/i;
 /** Texts that only a real secret has. A placeholder such as `<token>`, `...` or `${token}` does not match. */
@@ -71,17 +74,25 @@ function withoutCode(lines) {
     return { text, unclosed: open?.line };
 }
 
-function checkFrontmatter(lines, name, folder) {
+/** `expected` is the name of the folder or file, `keys` are the only fields allowed. */
+function checkFrontmatter(lines, name, expected, keys) {
     const end = lines.indexOf('---', 1);
     if (lines[0] !== '---' || end < 0) return [`${name}: no frontmatter`];
     const head = lines.slice(1, end);
     const field = (key) => head.find((line) => line.startsWith(`${key}: `))?.slice(key.length + 2) ?? '';
     const problems = [];
-    if (field('name') !== folder) problems.push(`${name}: name is not the folder's name "${folder}"`);
+    if (field('name') !== expected) problems.push(`${name}: name is not "${expected}"`);
     const description = field('description');
     if (!description.startsWith('Use when')) problems.push(`${name}: description does not start with "Use when"`);
     if (description.length > MAX_DESCRIPTION) problems.push(`${name}: description is longer than ${MAX_DESCRIPTION}`);
-    if (!head.every((line) => /^(name|description): /.test(line))) problems.push(`${name}: frontmatter has more than name and description`);
+    const found = head.map((line) => /^([a-z]+): /.exec(line)?.[1]);
+    if (!found.every((key, at) => keys.includes(key) && found.indexOf(key) === at)) {
+        problems.push(`${name}: frontmatter has more than one ${keys.join(', one ')}`);
+    }
+    // Without a list an agent gets every tool.
+    if (keys.includes('tools') && !field('tools').split(',').every((tool) => AGENT_TOOLS.has(tool.trim()))) {
+        problems.push(`${name}: tools are missing or do more than read`);
+    }
     return problems;
 }
 
@@ -189,9 +200,9 @@ export function checkPlugin(root) {
         if (!name.endsWith('.md')) continue;
         const { text, unclosed } = withoutCode(lines);
         if (unclosed) problems.push(`${name}:${unclosed}: code block without an end`);
-        if (name.startsWith('skills/')) {
+        if (/^(skills|agents)\//.test(name)) {
             lines.forEach((line, at) => {
-                if (/(^|\s)!`|```!/.test(line)) problems.push(`${name}:${at + 1}: a command that Claude Code runs when it loads the skill`);
+                if (/(^|\s)!`|```!/.test(line)) problems.push(`${name}:${at + 1}: a command that Claude Code runs when it loads the file`);
             });
         }
         texts.set(name, text);
@@ -203,7 +214,7 @@ export function checkPlugin(root) {
     if (!skills.length) problems.push('there are no skills');
     for (const skill of skills) {
         const folder = dirname(skill);
-        problems.push(...checkFrontmatter(files.get(skill), skill, folder.split('/')[1]));
+        problems.push(...checkFrontmatter(files.get(skill), skill, folder.split('/')[1], ['name', 'description']));
         if (readFileSync(join(root, skill)).length > MAX_SKILL_BYTES) problems.push(`${skill}: larger than ${MAX_SKILL_BYTES} bytes`);
         const known = new Set(linked.get(skill).map(({ file }) => file));
         for (const [name, text] of texts) {
@@ -211,6 +222,10 @@ export function checkPlugin(root) {
             if (!known.has(resolve(root, name))) problems.push(`${name}: not linked from its SKILL.md`);
             problems.push(...checkFacts(text, name));
         }
+    }
+    for (const [name, lines] of files) {
+        const [, agent] = /^agents\/(.+)\.md$/.exec(name) ?? [];
+        if (agent) problems.push(...checkFrontmatter(lines, name, agent, ['name', 'description', 'tools']));
     }
     return problems;
 }
