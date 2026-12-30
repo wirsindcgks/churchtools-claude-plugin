@@ -9,9 +9,13 @@ const MAX_DESCRIPTION = 1024;
 const MARK = /\[(measured \d+\.\d+(\.\d+)?|documented|code|assumed)\]/;
 /** Folders git ignores or keeps for itself. */
 const SKIP = new Set(['.git', '.worktrees', '.superpowers', 'node_modules', 'evals/results']);
+/** What a plugin may hold that runs on the computers of its users. This one has none of it, see the design. */
+const RUNS = /^(hooks|bin|monitors)\/|^(\.mcp|\.lsp|settings)\.json$/;
+const PLUGIN_KEYS = new Set(['name', 'description', 'version', 'author', 'homepage', 'repository', 'license', 'keywords', 'source']);
 const BINARY = /\.(png|jpe?g|gif|webp|ico)$/i;
-/** Holds made-up examples of everything the check looks for. */
+/** Holds made-up examples of everything the check looks for. Only these are fine there, a real secret is not. */
 const OWN_TESTS = 'tests/check.test.mjs';
+const SAMPLES = /my-church|jane\.doe@[\w-]+|a@example\.com\.evil|(abcDEF123456)+/gi;
 
 const HOST = /[a-z0-9][a-z0-9-]*\.church\.tools/gi;
 const PUBLIC_HOSTS = new Set(['example', 'forum', 'www', 'api'].map((name) => `${name}.church.tools`));
@@ -19,11 +23,14 @@ const MAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}/gi;
 const PUBLIC_MAIL = /^(.+@example\.(com|org)|extensions@churchtools\.de|noreply@anthropic\.com)$/i;
 /** Texts that only a real secret has. A placeholder such as `<token>`, `...` or `${token}` does not match. */
 const SECRETS = [
-    /\b[0-9a-f]{48,}\b/i,
-    /\b(gh[pousr]|github_pat|sk|xox[abp])[_-]\w{16,}/,
+    // Not the commit an action is pinned to: `uses: name@<commit>`.
+    /(?<!@)\b[0-9a-f]{40,}\b/i,
+    /\b(gh[pousr]_|github_pat_|sk[-_]|xox[abp]-)[\w-]{16,}/,
     /\beyJ[\w-]{6,}\.[\w-]+\.[\w-]+/,
+    /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
     /\b(Login|Bearer|Basic) +(?=[\w+/=-]*\d)[\w+/=-]{10,}/,
-    /(token|secret|password|passwd|pwd)["']?\s*[=:]\s*["']?(?=[\w+/-]*\d)[\w+/-]{10,}/i,
+    /(token|secret|password|passwd|pwd)["']?\s*[=:]\s*["']?(?=[^\s"'`<>(){}$,;&]*\d)[^\s"'`<>(){}$,;&]{8,}/i,
+    /login_token=[\w-]{20,}/i,
     /\bCookie:\s*\w+=\w{8,}/i,
 ];
 
@@ -34,19 +41,25 @@ function walk(root, dir = root) {
     return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
         const path = join(dir, entry.name);
         const name = slashes(relative(root, path));
-        if (SKIP.has(entry.name) || SKIP.has(name)) return [];
+        if (SKIP.has(name)) return [];
         return entry.isDirectory() ? walk(root, path) : [name];
     });
 }
 
-/** The lines with code blocks emptied, so that line numbers stay. */
-function prose(lines) {
-    let inCode = false;
-    return lines.map((line) => {
-        const fence = /^\s*```/.test(line);
-        if (fence) inCode = !inCode;
-        return fence || inCode ? '' : line;
+/** The lines with code blocks emptied, so that line numbers stay, and the line of a block that does not end. */
+function withoutCode(lines) {
+    let open = null;
+    const text = lines.map((line, at) => {
+        const [, fence, rest] = /^\s*(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
+        if (!open) {
+            if (fence) open = { fence, line: at + 1 };
+            return fence ? '' : line;
+        }
+        // Only a fence of the same sign, at least as long and with nothing behind it, ends the block.
+        if (fence?.startsWith(open.fence) && !rest.trim()) open = null;
+        return '';
     });
+    return { text, unclosed: open?.line };
 }
 
 function checkFrontmatter(lines, name, folder) {
@@ -59,15 +72,15 @@ function checkFrontmatter(lines, name, folder) {
     const description = field('description');
     if (!description.startsWith('Use when')) problems.push(`${name}: description does not start with "Use when"`);
     if (description.length > MAX_DESCRIPTION) problems.push(`${name}: description is longer than ${MAX_DESCRIPTION}`);
-    if (head.some((line) => line.startsWith('hooks:'))) problems.push(`${name}: hooks: this plugin has none, see the design`);
+    if (!head.every((line) => /^(name|description): /.test(line))) problems.push(`${name}: frontmatter has more than name and description`);
     return problems;
 }
 
 /** The files a Markdown file links to: `{ line, file }`, with `file` absolute, or `null` if the address is broken. */
-function links(root, name, lines) {
-    return prose(lines).flatMap((text, at) =>
-        [...text.matchAll(/\]\(<?([^)>]+)>?\)/g)]
-            .map(([, target]) => target)
+function links(root, name, text) {
+    return text.flatMap((line, at) =>
+        [...line.matchAll(/\]\(([^)]+)\)|^ {0,3}\[[^\]]+\]:\s*(.+)$/g)]
+            .map(([, inline, reference]) => (inline ?? reference).trim().replace(/\s+("[^"]*"|'[^']*')$/, '').replace(/^<(.*)>$/, '$1'))
             .filter((target) => !/^([a-z]+:|#)/i.test(target))
             .map((target) => {
                 try {
@@ -79,12 +92,16 @@ function links(root, name, lines) {
     );
 }
 
-function checkFacts(lines, name) {
-    const text = prose(lines);
+/** Tables are left to people, as `SKILL.md` is. */
+function checkFacts(text, name) {
     if (text.some((line) => line.startsWith('No platform facts:'))) return [];
     if (!text.some((line) => line.startsWith('Marks:'))) return [`${name}: neither a "Marks:" nor a "No platform facts:" line`];
     return text.flatMap((line, at) => {
-        if (/^[*+] /.test(line)) return [`${name}:${at + 1}: write a fact with "- "`];
+        // An indented bullet belongs to the fact or step above it. Any other bullet would slip through.
+        const above = text.slice(0, at).findLast((other) => /^\S/.test(other)) ?? '';
+        if (/^ ?[*+] |^ - /.test(line) || (/^\s+[-*+] /.test(line) && !/^(-|\d+\.) /.test(above))) {
+            return [`${name}:${at + 1}: write a fact with "- " at the start of the line`];
+        }
         if (!line.startsWith('- ')) return [];
         // A fact goes on as long as the lines are indented.
         const end = text.findIndex((other, i) => i > at && !/^\s+\S/.test(other));
@@ -109,12 +126,23 @@ function checkPrivate(lines, name) {
 }
 
 function checkManifests(root) {
-    const read = (file) => JSON.parse(readFileSync(join(root, '.claude-plugin', file), 'utf8'));
-    const plugin = read('plugin.json');
-    const [entry] = read('marketplace.json').plugins;
     const problems = [];
-    if ('hooks' in plugin || 'hooks' in entry || existsSync(join(root, 'hooks'))) problems.push('hooks: this plugin has none, see the design');
-    if (entry.version !== plugin.version) problems.push('the manifests differ in their version');
+    const read = (file) => {
+        try {
+            return JSON.parse(readFileSync(join(root, '.claude-plugin', file), 'utf8'));
+        } catch {
+            // The error would repeat a part of the file.
+            problems.push(`.claude-plugin/${file}: missing or no JSON`);
+        }
+    };
+    const plugin = read('plugin.json');
+    const plugins = read('marketplace.json')?.plugins;
+    if (!plugin || !plugins) return problems;
+    if (plugins.length !== 1) return ['.claude-plugin/marketplace.json: more or less than one plugin'];
+    for (const [file, entry] of [['plugin.json', plugin], ['marketplace.json', plugins[0]]]) {
+        if (!Object.keys(entry).every((key) => PLUGIN_KEYS.has(key))) problems.push(`.claude-plugin/${file}: unknown key, hooks and servers are not allowed`);
+    }
+    if (plugins[0].version !== plugin.version) problems.push('the manifests differ in their version');
     return problems;
 }
 
@@ -124,18 +152,34 @@ export function checkPlugin(root) {
     /** Text files by name, as lines. */
     const files = new Map();
     for (const name of walk(root)) {
-        if (hasInstance(name)) problems.push('the name of a file holds the address of an instance');
+        const inName = checkPrivate([name], 'name');
+        if (inName.length) {
+            // Its name must not be printed, so nothing else is said about it.
+            problems.push(`the name of a file holds something private (${inName[0].slice('name:1: '.length)})`);
+            continue;
+        }
+        if (RUNS.test(name)) problems.push(`${name}: runs on the computers of users, this plugin has nothing of that kind`);
         if (BINARY.test(name)) continue;
         const content = readFileSync(join(root, name));
         if (content.includes(0)) problems.push(`${name}: not UTF-8 text, so it cannot be checked`);
         else files.set(name, content.toString('utf8').split(/\r?\n/));
     }
 
+    /** Markdown files by name, without their code blocks. */
+    const texts = new Map();
     const linked = new Map();
     for (const [name, lines] of files) {
-        if (name !== OWN_TESTS) problems.push(...checkPrivate(lines, name));
+        problems.push(...checkPrivate(name === OWN_TESTS ? lines.map((line) => line.replace(SAMPLES, '<sample>')) : lines, name));
         if (!name.endsWith('.md')) continue;
-        linked.set(name, links(root, name, lines));
+        const { text, unclosed } = withoutCode(lines);
+        if (unclosed) problems.push(`${name}:${unclosed}: code block without an end`);
+        if (name.startsWith('skills/')) {
+            lines.forEach((line, at) => {
+                if (/(^|\s)!`|^\s*```!/.test(line)) problems.push(`${name}:${at + 1}: a command that Claude Code runs when it loads the skill`);
+            });
+        }
+        texts.set(name, text);
+        linked.set(name, links(root, name, text));
         for (const { line, file } of linked.get(name)) if (!file || !existsSync(file)) problems.push(`${name}:${line}: dead link`);
     }
 
@@ -146,10 +190,10 @@ export function checkPlugin(root) {
         problems.push(...checkFrontmatter(files.get(skill), skill, folder.split('/')[1]));
         if (readFileSync(join(root, skill)).length > MAX_SKILL_BYTES) problems.push(`${skill}: larger than ${MAX_SKILL_BYTES} bytes`);
         const known = new Set(linked.get(skill).map(({ file }) => file));
-        for (const [name, lines] of files) {
-            if (!name.startsWith(`${folder}/references/`) || !name.endsWith('.md')) continue;
+        for (const [name, text] of texts) {
+            if (!name.startsWith(`${folder}/references/`)) continue;
             if (!known.has(resolve(root, name))) problems.push(`${name}: not linked from its SKILL.md`);
-            problems.push(...checkFacts(lines, name));
+            problems.push(...checkFacts(text, name));
         }
     }
     return problems;
