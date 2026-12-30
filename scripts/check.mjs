@@ -27,9 +27,9 @@ const WEB_TOOLS = new Set(['WebSearch', 'WebFetch']);
 const WEB_AGENT = 'ct-researcher';
 /**
  * What a reviewer cannot see: hidden orders to an agent, or a line break for YAML that is none for this check. Control and
- * format characters, private use, line separators, variation selectors and blank letters.
+ * format characters, private use, line separators, everything Unicode says to show as nothing, and the blank braille sign.
  */
-const INVISIBLE = /(?!\t)[\p{Cc}\p{Cf}\p{Co}\p{Zl}\p{Zp}\u{fe00}-\u{fe0f}\u{e0100}-\u{e01ef}\u115f\u1160\u3164]/u;
+const INVISIBLE = /(?!\t)[\p{Cc}\p{Cf}\p{Co}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
 const MARKET_KEYS = new Set(['name', 'description', 'owner', 'plugins']);
 const PLUGIN_KEYS = new Set(['name', 'description', 'version', 'author', 'homepage', 'repository', 'license', 'keywords', 'source']);
 const BINARY = /\.(png|jpe?g|gif|webp|ico)$/i;
@@ -90,7 +90,7 @@ function checkFrontmatter(lines, name, expected, keys) {
     // Claude Code ends the frontmatter at the first "---", even inside a value.
     if (head.some((line) => line.includes('---'))) return [`${name}: frontmatter has a "---" within`];
     // YAML would read these as a key or a comment, or give up and drop all fields.
-    if (head.some((line) => /:$|: .*: |\s#/.test(line))) return [`${name}: frontmatter has a value that YAML reads differently`];
+    if (head.some((line) => /:\s*$|: .*:\s|\s#/.test(line))) return [`${name}: frontmatter has a value that YAML reads differently`];
     const field = (key) => head.find((line) => line.startsWith(`${key}: `))?.slice(key.length + 2) ?? '';
     const problems = [];
     if (field('name') !== expected) problems.push(`${name}: name is not "${expected}"`);

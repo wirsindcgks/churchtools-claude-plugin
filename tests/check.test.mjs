@@ -150,7 +150,7 @@ describe('frontmatter', () => {
         });
     }
     // Not valid YAML, or cut off: Claude Code then drops fields, and an agent without `tools` gets every tool.
-    for (const text of ['Use when testing:', 'Use when: testing', 'Use when testing #now']) {
+    for (const text of ['Use when testing:', 'Use when: testing', 'Use when testing #now', 'Use when:\ttesting', 'Use when testing:\t', 'Use when testing\t#now']) {
         test(`no value that YAML reads differently: ${text}`, () => {
             only(skill(SKILL.replace('Use when testing.', text)), /SKILL\.md: frontmatter .*YAML/);
             only({ 'agents/ct-helper.md': `---\nname: ct-helper\ndescription: ${text}\ntools: Read\n---\n\nx\n` }, /ct-helper\.md: frontmatter .*YAML/);
@@ -179,7 +179,7 @@ test('SKILL.md has 20000 bytes at most', () => {
 describe('line breaks and characters nobody sees', () => {
     // YAML starts a new line at some of them, so a hidden key could follow.
     for (const code of [0x01, 0x08, 0x0b, 0x0c, 0x0d, 0x0e, 0x1f, 0x7f, 0x85, 0x2028, 0x2029,
-        0xad, 0x200b, 0x202e, 0x2066, 0xfeff, 0xe0041, 0xe000, 0xfe00, 0xfe0f, 0xe0100, 0xe01ef, 0x115f, 0x1160, 0x3164]) {
+        0xad, 0x200b, 0x202e, 0x2066, 0xfeff, 0xe0041, 0xe000, 0xfe00, 0xfe0f, 0xe0100, 0xe01ef, 0x115f, 0x1160, 0x3164, 0x34f, 0x180b, 0x2065, 0xffa0, 0x2800, 0xe0080]) {
         const sign = String.fromCodePoint(code);
         test(`no U+${code.toString(16).padStart(4, '0')}`, () => {
             only(skill(SKILL.replace('testing.', `testing.${sign}more`)), /SKILL\.md:3: invisible character/);
